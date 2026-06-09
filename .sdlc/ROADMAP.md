@@ -7,6 +7,7 @@ Run-by-run plan for the remaining `/sdlc` pipeline runs. Each run is one full pi
 A self-hostable CMS a team can actually use:
 
 - Manage spaces, content types, content tree, and assets through a web UI
+- **Image optimization on delivery**: modern formats (WebP/AVIF, content-negotiated or explicit) and on-the-fly resizing via query params on asset URLs
 - **Visual editor**: schema-driven forms, iframe live preview of the customer's own frontend, click-to-edit, autosave, publish — demoed against a Next.js site using `@edigo/react`
 - Users with roles/permissions (folder-subtree + content-type scoped), single-editor locking
 - Field-level i18n end to end (already in core; surfaced in editor + SDK)
@@ -14,7 +15,7 @@ A self-hostable CMS a team can actually use:
 - Single `docker compose up` deployment
 - **Documentation site**: every feature documented in `docs/` (MDX), rendered by its own Next.js app (`web/docs`) on the same stack — covering setup, both HTTP APIs, the content model, i18n, the extension surfaces (hooks/webhooks/plugin-host), the bridge protocol, and SDK guides
 
-Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editing, WASM in-process runtime, asset image transformation pipeline (imgproxy slot reserved), GraphQL, marketplace/plugin distribution, search, CDN cache layer.
+Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editing, WASM in-process runtime, GraphQL, marketplace/plugin distribution, search, CDN cache layer.
 
 ## Locked stack decisions
 
@@ -30,8 +31,9 @@ Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editi
 
 ## Runs
 
-### Run 2 — `assets` (≈7 tasks)
-Asset pillar: blob storage port (S3-compatible; MinIO in compose), upload via presigned or proxied multipart, asset entity (space-scoped, folder tree reusing the existing tree mechanics, metadata: filename, mime, size, dimensions, alt text per language), soft delete, `asset` field values become real references validated against the asset table, delivery of public asset URLs. Events: `asset.uploaded/updated/deleted`. Image transforms explicitly deferred — reserve the URL shape (`/assets/<id>/<transform>/<file>`) so imgproxy slots in later without breaking links.
+### Run 2 — `assets` (≈8 tasks)
+Asset pillar: blob storage port (S3-compatible; MinIO in compose), upload via presigned or proxied multipart, asset entity (space-scoped, folder tree reusing the existing tree mechanics, metadata: filename, mime, size, dimensions, alt text per language), soft delete, `asset` field values become real references validated against the asset table, delivery of public asset URLs. Events: `asset.uploaded/updated/deleted`.
+**Image optimization engine**: asset delivery URLs accept query params (`?w=`, `?h=`, `?fit=`, `?format=webp|avif|auto`, `?q=`) — `auto` negotiates the best format from the `Accept` header. Recommended engine: **imgproxy** as a compose sidecar behind the Go delivery endpoint (signed internal URLs so only the CMS can request transforms; libvips-fast; AVIF/WebP out of the box) — final engine choice (imgproxy vs native Go/libvips binding) is a run-2 PO decision, but it ships in this run either way, with transform results cache-friendly (immutable URLs, long max-age). The security phase must cover transform-parameter abuse (decompression bombs, unbounded dimensions → param allowlists + caps).
 Final task: bootstrap `docs/` (MDX) with the run-1 backlog — getting started, configuration, content model, management + delivery API references, i18n, hooks/events — plus the new asset docs. Plain markdown until run 5 gives it an app.
 **Depends on:** nothing new. **Unlocks:** editor asset library (run 6).
 
@@ -55,13 +57,14 @@ The visual editor's public contract, **spec first**: a written postMessage proto
 The marquee feature, assembled from parts that now all exist: editor route embedding the customer preview URL in an iframe, editor side of the bridge protocol (handshake, draft push on every form change, click-to-select mapping `_uid` → form focus, hover overlays), debounced autosave to the management API, publish/unpublish with validation-error surfacing, version history + restore UI, **presence channel** (WS endpoint on the Go side fed by `story.opened/closed` events; soft lock, read-only banner for the second editor, takeover flow), preview-domain configuration per space (the folder→domain mapping from the original brainstorm lands here). Acceptance bar: full demo loop — edit `web/demo` content live, click an element in the preview, change a field, see it update as you type, publish.
 **Depends on:** runs 5, 6. **Unlocks:** v1 demo.
 
-### Run 8 — `v1-hardening` (≈5 tasks)
-Pre-release sweep: revisit accepted risks now that exposure is real (per-token rate limiting at minimum, token expiry decision, outbox/versions retention pruning job), the QA backlog items still open (noop scaffolding removal, `GetVersion` liveness check, deep-clone publish snapshot), full-stack `docker compose` (Go + studio + docs + Postgres + MinIO) with one-command bootstrap + seed content, OpenAPI document for both APIs embedded in `web/docs`, full documentation completeness pass (every v1 feature has a page; studio + editor user guides with screenshots), load smoke on the delivery path, final end-to-end QA run of the complete demo loop.
-**Depends on:** everything. **Output:** taggable `v1.0.0`.
+### Run 8 — `v1-hardening-and-demo` (≈7 tasks)
+Pre-release sweep: revisit accepted risks now that exposure is real (per-token rate limiting at minimum, token expiry decision, outbox/versions retention pruning job), the QA backlog items still open (noop scaffolding removal, `GetVersion` liveness check, deep-clone publish snapshot), full-stack `docker compose` (Go + studio + docs + imgproxy + Postgres + MinIO) with one-command bootstrap + seed content, OpenAPI document for both APIs embedded in `web/docs`, full documentation completeness pass (every v1 feature has a page; studio + editor user guides with screenshots), load smoke on the delivery path.
+**Final QA = build a modern demo website.** The acceptance artifact is not a checklist but a polished, production-grade demo site (Next.js + Tailwind/shadcn, modern design): multi-language (en/de), content modeled and entered through the studio, responsive images via the optimization engine (`format=auto`, srcset widths), fully editable in the visual editor with live preview, deployed from the seeded compose stack. Replaces/extends run 5's minimal `web/demo`. If building that site through edigo end-to-end feels good, v1 ships; every friction point found becomes a fix in this run.
+**Depends on:** everything. **Output:** taggable `v1.0.0` + the demo site as the living showcase.
 
 ## Sizing & sequencing notes
 
-- Relative weight (in run-1 units, which was ~6.7k LOC / 8 tasks): runs 2–5 are each ≈0.7–1.0×; run 6 ≈1.3×; run 7 ≈1.5×; run 8 ≈0.5×. The two studio runs are the bulk of the remaining work — consistent with the original estimate that the editor experience is ~70% of the product.
+- Relative weight (in run-1 units, which was ~6.7k LOC / 8 tasks): runs 2–5 are each ≈0.8–1.0× (run 2 grew with the image engine); run 6 ≈1.3×; run 7 ≈1.5×; run 8 ≈0.8× (grew with the demo site). The two studio runs are the bulk of the remaining work — consistent with the original estimate that the editor experience is ~70% of the product.
 - Runs 2 and 3 are independent of each other and could be reordered; everything else is chained.
 - Each run's PO phase re-validates this scope against what the previous runs actually produced — this file is direction, not contract. Update it at the end of every run.
 - Per-task git commits throughout (established practice as of run 2).
