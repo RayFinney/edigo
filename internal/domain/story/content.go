@@ -178,9 +178,14 @@ func validateValue(v *domain.ValidationError, f contenttype.Field, resolve Resol
 
 func checkScalarType(v *domain.ValidationError, f contenttype.Field, val any, path string) {
 	switch f.Type {
-	case contenttype.FieldText, contenttype.FieldTextarea, contenttype.FieldLink, contenttype.FieldAsset:
+	case contenttype.FieldText, contenttype.FieldTextarea, contenttype.FieldLink:
 		if _, ok := val.(string); !ok {
 			v.Add(path, "must be a string")
+		}
+	case contenttype.FieldAsset:
+		// asset refs are UUID strings, existence-checked at the app layer
+		if s, ok := val.(string); !ok || (s != "" && !uuidPattern.MatchString(s)) {
+			v.Add(path, "must be an asset UUID")
 		}
 	case contenttype.FieldRichtext:
 		if _, ok := val.(map[string]any); !ok {

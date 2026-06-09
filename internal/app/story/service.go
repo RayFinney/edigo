@@ -48,11 +48,19 @@ type Spaces interface {
 	Get(ctx context.Context, id string) (space.Space, error)
 }
 
+// AssetChecker verifies asset references space-scoped; missing contains
+// the ids that do not exist (or are deleted, or belong to another space —
+// deliberately indistinguishable, A17).
+type AssetChecker interface {
+	ExistAll(ctx context.Context, spaceID string, ids []string) (missing []string, err error)
+}
+
 type Service struct {
 	repo     Repo
 	versions VersionRepo
 	types    ContentTypes
 	spaces   Spaces
+	assets   AssetChecker
 	tx       app.Tx
 	clock    app.Clock
 	ids      app.IDGenerator
@@ -60,8 +68,8 @@ type Service struct {
 	hooks    app.HookRegistry
 }
 
-func NewService(repo Repo, versions VersionRepo, types ContentTypes, spaces Spaces, tx app.Tx, clock app.Clock, ids app.IDGenerator, outbox app.OutboxAppender, hooks app.HookRegistry) *Service {
-	return &Service{repo: repo, versions: versions, types: types, spaces: spaces, tx: tx, clock: clock, ids: ids, outbox: outbox, hooks: hooks}
+func NewService(repo Repo, versions VersionRepo, types ContentTypes, spaces Spaces, assets AssetChecker, tx app.Tx, clock app.Clock, ids app.IDGenerator, outbox app.OutboxAppender, hooks app.HookRegistry) *Service {
+	return &Service{repo: repo, versions: versions, types: types, spaces: spaces, assets: assets, tx: tx, clock: clock, ids: ids, outbox: outbox, hooks: hooks}
 }
 
 // resolver adapts the content-type lookup to the domain Resolver shape,
@@ -349,7 +357,45 @@ func (s *Service) validateStoryContent(ctx context.Context, st *story.Story, mod
 	if err := story.EnsureUIDs(ct.Schema, resolve, st.Content, s.ids.NewID); err != nil {
 		return err
 	}
-	return story.ValidateContent(ct.Schema, resolve, sp.Languages, sp.DefaultLanguage, st.Content, mode)
+	if err := story.ValidateContent(ct.Schema, resolve, sp.Languages, sp.DefaultLanguage, st.Content, mode); err != nil {
+		return err
+	}
+	return s.checkAssetRefs(ctx, st.SpaceID, ct.Schema, resolve, st.Content)
+}
+
+// checkAssetRefs verifies every asset field references an existing,
+// non-deleted asset in the same space. One undifferentiated message for
+// every failure mode — no existence oracle (A17).
+func (s *Service) checkAssetRefs(ctx context.Context, spaceID string, schema contenttype.Schema, resolve story.Resolver, content map[string]any) error {
+	refs, err := story.CollectAssetRefs(schema, resolve, content)
+	if err != nil {
+		return err
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		ids = append(ids, ref.ID)
+	}
+	missing, err := s.assets.ExistAll(ctx, spaceID, ids)
+	if err != nil {
+		return err
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	missingSet := map[string]bool{}
+	for _, id := range missing {
+		missingSet[id] = true
+	}
+	v := &domain.ValidationError{}
+	for _, ref := range refs {
+		if missingSet[ref.ID] {
+			v.Add(ref.Path, "unknown asset")
+		}
+	}
+	return v
 }
 
 func joinSlug(parent, slug string) string {

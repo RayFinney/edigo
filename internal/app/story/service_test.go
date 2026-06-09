@@ -123,20 +123,43 @@ func (fakeSpaces) Get(context.Context, string) (space.Space, error) {
 	return space.Space{ID: "sp", Slug: "sp", Name: "sp", DefaultLanguage: "en", Languages: []string{"en", "de"}}, nil
 }
 
+// fakeAssets reports the configured ids as missing.
+type fakeAssets struct{ missing map[string]bool }
+
+func (f *fakeAssets) ExistAll(_ context.Context, _ string, ids []string) ([]string, error) {
+	var out []string
+	for _, id := range ids {
+		if f.missing[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func newTestService() (*Service, *fakeRepo, *apptest.Outbox) {
+	svc, repo, outbox, _ := newTestServiceWithAssets()
+	return svc, repo, outbox
+}
+
+func newTestServiceWithAssets() (*Service, *fakeRepo, *apptest.Outbox, *fakeAssets) {
 	repo := newFakeRepo()
 	outbox := &apptest.Outbox{}
+	assets := &fakeAssets{missing: map[string]bool{}}
 	types := fakeTypes{types: map[string]contenttype.ContentType{
 		"page": {ID: "ct-page", SpaceID: "sp", Slug: "page", Kind: contenttype.KindRoot,
 			Schema: contenttype.Schema{
 				{Name: "title", Type: contenttype.FieldText, Required: true, Translatable: true},
+				{Name: "image", Type: contenttype.FieldAsset},
 				{Name: "body", Type: contenttype.FieldBloks},
 			}},
 		"hero": {ID: "ct-hero", SpaceID: "sp", Slug: "hero", Kind: contenttype.KindNestable,
-			Schema: contenttype.Schema{{Name: "headline", Type: contenttype.FieldText}}},
+			Schema: contenttype.Schema{
+				{Name: "headline", Type: contenttype.FieldText},
+				{Name: "background", Type: contenttype.FieldAsset},
+			}},
 	}}
-	svc := NewService(repo, repo, types, fakeSpaces{}, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, outbox, &apptest.Hooks{})
-	return svc, repo, outbox
+	svc := NewService(repo, repo, types, fakeSpaces{}, assets, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, outbox, &apptest.Hooks{})
+	return svc, repo, outbox, assets
 }
 
 // newTestServiceWithHooks mirrors newTestService but with a observable
@@ -150,7 +173,7 @@ func newTestServiceWithHooks(hooks *apptest.Hooks) (*Service, *fakeRepo) {
 				{Name: "body", Type: contenttype.FieldBloks},
 			}},
 	}}
-	svc := NewService(repo, repo, types, fakeSpaces{}, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, &apptest.Outbox{}, hooks)
+	svc := NewService(repo, repo, types, fakeSpaces{}, &fakeAssets{missing: map[string]bool{}}, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, &apptest.Outbox{}, hooks)
 	return svc, repo
 }
 

@@ -107,7 +107,7 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	tokenSvc := apptoken.NewService(tokenRepo, spaceRepo, tm, clock, idGen, hookReg, rand.Reader)
 	ctSvc := appct.NewService(ctRepo, tm, clock, idGen, outbox, hookReg)
 	storyRepo := postgres.NewStoryRepo(tm)
-	storySvc := appstory.NewService(storyRepo, storyRepo, ctRepo, spaceRepo, tm, clock, idGen, outbox, hookReg)
+	storySvc := appstory.NewService(storyRepo, storyRepo, ctRepo, spaceRepo, postgres.NewAssetRepo(tm), tm, clock, idGen, outbox, hookReg)
 	deliverySvc := appdelivery.NewService(postgres.NewDeliveryRepo(tm), spaceRepo)
 	authSvc := auth.NewService(tokenRepo, rootToken)
 
