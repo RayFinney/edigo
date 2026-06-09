@@ -32,6 +32,7 @@ import (
 	"github.com/sunzinet/edigo/internal/adapters/system"
 	"github.com/sunzinet/edigo/internal/app"
 	appasset "github.com/sunzinet/edigo/internal/app/asset"
+	appassetdelivery "github.com/sunzinet/edigo/internal/app/assetdelivery"
 	"github.com/sunzinet/edigo/internal/app/auth"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
@@ -130,12 +131,14 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	assetRepo := postgres.NewAssetRepo(tm)
 	assetFolderRepo := postgres.NewAssetFolderRepo(tm)
 	assetSvc := appasset.NewService(assetRepo, assetFolderRepo, spaceRepo, blob, tm, clock, idGen, outbox, hookReg, http.DetectContentType, slogWarn{log})
+	assetDeliverySvc := appassetdelivery.NewService(assetRepo, blob)
 
 	srv := httptest.NewServer(httpapi.New(httpapi.Deps{
 		Log: log, DB: pool, Auth: authSvc,
 		Spaces: spaceSvc, Tokens: tokenSvc, ContentTypes: ctSvc, Stories: storySvc, Delivery: deliverySvc,
-		Assets:       assetSvc,
-		NewRequestID: idGen.NewID, MaxBodyBytes: 5 << 20,
+		Assets:        assetSvc,
+		AssetDelivery: assetDeliverySvc,
+		NewRequestID:  idGen.NewID, MaxBodyBytes: 5 << 20,
 		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap
 	}))
 	t.Cleanup(srv.Close)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	appasset "github.com/sunzinet/edigo/internal/app/asset"
+	appassetdelivery "github.com/sunzinet/edigo/internal/app/assetdelivery"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
@@ -29,8 +30,9 @@ type Deps struct {
 	ContentTypes *appct.Service
 	Stories      *appstory.Service
 	Delivery     *appdelivery.Service
-	Assets       *appasset.Service
-	NewRequestID func() string
+	Assets        *appasset.Service
+	AssetDelivery *appassetdelivery.Service
+	NewRequestID  func() string
 	MaxBodyBytes int64
 	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
 	MaxAssetBytes int64
@@ -109,6 +111,13 @@ func New(d Deps) http.Handler {
 	cdn.HandleFunc("GET /cdn/v1/stories", dh.list)
 	cdn.HandleFunc("GET /cdn/v1/stories/{fullSlug...}", dh.get)
 	mux.Handle("/cdn/v1/", withAuth(d.Auth, d.Log, cdn))
+
+	// Public asset delivery: the ONLY unauthenticated route, registered as
+	// an exact pattern on the outer mux so the /cdn/v1/ auth wrapper above
+	// stays intact for stories (A19). ServeMux picks the more specific
+	// pattern for asset paths.
+	adh := &assetDeliveryHandlers{svc: d.AssetDelivery, log: d.Log}
+	mux.HandleFunc("GET /cdn/v1/assets/{assetId}/{filename}", adh.serve)
 
 	var h http.Handler = mux
 	h = MaxBody(d.MaxBodyBytes)(h)
