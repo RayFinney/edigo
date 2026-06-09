@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"net/http"
 	"testing"
 
 	"github.com/sunzinet/edigo/internal/app/apptest"
@@ -149,7 +150,7 @@ func (nopLog) Warn(string, ...any) {}
 func newSvc() (*Service, *fakeRepo, *fakeFolders, *fakeBlob, *apptest.Outbox, *apptest.Hooks) {
 	repo, folders, blob := newFakeRepo(), newFakeFolders(), newFakeBlob()
 	outbox, hooks := &apptest.Outbox{}, &apptest.Hooks{}
-	svc := NewService(repo, folders, fakeSpaces{}, blob, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, outbox, hooks, nopLog{})
+	svc := NewService(repo, folders, fakeSpaces{}, blob, apptest.Tx{}, apptest.Clock{}, &apptest.IDGen{}, outbox, hooks, http.DetectContentType, nopLog{})
 	return svc, repo, folders, blob, outbox, hooks
 }
 

@@ -10,7 +10,6 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"net/http"
 
 	"github.com/sunzinet/edigo/internal/app"
 	"github.com/sunzinet/edigo/internal/domain"
@@ -59,6 +58,10 @@ type Logger interface {
 	Warn(msg string, args ...any)
 }
 
+// ContentSniffer detects a media type from a content prefix. Wired to
+// http.DetectContentType in main (net/http stays out of the app layer).
+type ContentSniffer func(prefix []byte) string
+
 type Service struct {
 	repo    Repo
 	folders FolderRepo
@@ -69,11 +72,12 @@ type Service struct {
 	ids     app.IDGenerator
 	outbox  app.OutboxAppender
 	hooks   app.HookRegistry
+	sniff   ContentSniffer
 	log     Logger
 }
 
-func NewService(repo Repo, folders FolderRepo, spaces Spaces, blob app.BlobStore, tx app.Tx, clock app.Clock, ids app.IDGenerator, outbox app.OutboxAppender, hooks app.HookRegistry, log Logger) *Service {
-	return &Service{repo: repo, folders: folders, spaces: spaces, blob: blob, tx: tx, clock: clock, ids: ids, outbox: outbox, hooks: hooks, log: log}
+func NewService(repo Repo, folders FolderRepo, spaces Spaces, blob app.BlobStore, tx app.Tx, clock app.Clock, ids app.IDGenerator, outbox app.OutboxAppender, hooks app.HookRegistry, sniff ContentSniffer, log Logger) *Service {
+	return &Service{repo: repo, folders: folders, spaces: spaces, blob: blob, tx: tx, clock: clock, ids: ids, outbox: outbox, hooks: hooks, sniff: sniff, log: log}
 }
 
 type UploadCmd struct {
@@ -108,7 +112,7 @@ func (s *Service) Upload(ctx context.Context, cmd UploadCmd) (asset.Asset, error
 	if prefix.Len() == 0 {
 		return asset.Asset{}, domain.NewValidation("file", "must not be empty")
 	}
-	sniffed := http.DetectContentType(prefix.Bytes())
+	sniffed := s.sniff(prefix.Bytes())
 	if !asset.SniffCompatible(contentType, sniffed) {
 		return asset.Asset{}, domain.NewValidation("file", "content does not match the file extension")
 	}

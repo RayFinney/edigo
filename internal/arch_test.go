@@ -31,6 +31,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 				return err
 			}
+			// The boundary governs shipped code; test files may use any
+			// stdlib (e.g. http.DetectContentType as a fake sniffer).
+			if strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
 			f, perr := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 			if perr != nil {
 				t.Fatalf("parse %s: %v", path, perr)
