@@ -21,4 +21,11 @@ const (
 	HookStoryDelete    = "story.delete"
 	HookStoryPublish   = "story.publish"
 	HookStoryUnpublish = "story.unpublish"
+
+	HookAssetUpload       = "asset.upload"
+	HookAssetUpdate       = "asset.update"
+	HookAssetDelete       = "asset.delete"
+	HookAssetFolderCreate = "assetfolder.create"
+	HookAssetFolderUpdate = "assetfolder.update"
+	HookAssetFolderDelete = "assetfolder.delete"
 )

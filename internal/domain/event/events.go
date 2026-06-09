@@ -130,3 +130,39 @@ type StoryUnpublished struct {
 func (e StoryUnpublished) Type() string     { return "story.unpublished" }
 func (e StoryUnpublished) SpaceID() string  { return e.Space }
 func (e StoryUnpublished) EntityID() string { return e.ID }
+
+// --- Asset lifecycle ---
+// Filename in payloads is the sanitized value (log-safe by construction).
+
+type AssetUploaded struct {
+	Space       string `json:"space_id"`
+	ID          string `json:"asset_id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type"`
+}
+
+func (e AssetUploaded) Type() string     { return "asset.uploaded" }
+func (e AssetUploaded) SpaceID() string  { return e.Space }
+func (e AssetUploaded) EntityID() string { return e.ID }
+
+type AssetUpdated struct {
+	Space       string `json:"space_id"`
+	ID          string `json:"asset_id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type"`
+}
+
+func (e AssetUpdated) Type() string     { return "asset.updated" }
+func (e AssetUpdated) SpaceID() string  { return e.Space }
+func (e AssetUpdated) EntityID() string { return e.ID }
+
+type AssetDeleted struct {
+	Space       string `json:"space_id"`
+	ID          string `json:"asset_id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type"`
+}
+
+func (e AssetDeleted) Type() string     { return "asset.deleted" }
+func (e AssetDeleted) SpaceID() string  { return e.Space }
+func (e AssetDeleted) EntityID() string { return e.ID }
