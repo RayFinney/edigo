@@ -31,7 +31,7 @@ Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editi
 
 ## Runs
 
-### Run 2 — `assets` (≈8 tasks)
+### Run 2 — `assets` ✅ SHIPPED (2026-06-09, QA PASS, 196 tests vs live stack)
 Asset pillar: blob storage port (S3-compatible; MinIO in compose), upload via presigned or proxied multipart, asset entity (space-scoped, folder tree reusing the existing tree mechanics, metadata: filename, mime, size, dimensions, alt text per language), soft delete, `asset` field values become real references validated against the asset table, delivery of public asset URLs. Events: `asset.uploaded/updated/deleted`.
 **Image optimization engine**: asset delivery URLs accept query params (`?w=`, `?h=`, `?fit=`, `?format=webp|avif|auto`, `?q=`) — `auto` negotiates the best format from the `Accept` header. Recommended engine: **imgproxy** as a compose sidecar behind the Go delivery endpoint (signed internal URLs so only the CMS can request transforms; libvips-fast; AVIF/WebP out of the box) — final engine choice (imgproxy vs native Go/libvips binding) is a run-2 PO decision, but it ships in this run either way, with transform results cache-friendly (immutable URLs, long max-age). The security phase must cover transform-parameter abuse (decompression bombs, unbounded dimensions → param allowlists + caps).
 Final task: bootstrap `docs/` (MDX) with the run-1 backlog — getting started, configuration, content model, management + delivery API references, i18n, hooks/events — plus the new asset docs. Plain markdown until run 5 gives it an app.
@@ -68,3 +68,4 @@ Pre-release sweep: revisit accepted risks now that exposure is real (per-token r
 - Runs 2 and 3 are independent of each other and could be reordered; everything else is chained.
 - Each run's PO phase re-validates this scope against what the previous runs actually produced — this file is direction, not contract. Update it at the end of every run.
 - Per-task git commits throughout (established practice as of run 2).
+- Carried backlog (from run-2 QA): S3 server-side copy for asset renames; HEAD-on-transform efficiency + If-None-Match/304 handling. From run 1: noop scaffolding removal, GetVersion liveness check, deep-clone publish snapshot, example-hook emptiness check. Fold into run 8 or earlier touchpoints.
