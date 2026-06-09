@@ -22,18 +22,18 @@ type Pinger interface {
 // Deps carries everything the HTTP layer is wired with. Later tasks extend
 // this struct with further use cases.
 type Deps struct {
-	Log          *slog.Logger
-	DB           Pinger
-	Auth         Authenticator
-	Spaces       *appspace.Service
-	Tokens       *apptoken.Service
-	ContentTypes *appct.Service
-	Stories      *appstory.Service
-	Delivery     *appdelivery.Service
+	Log           *slog.Logger
+	DB            Pinger
+	Auth          Authenticator
+	Spaces        *appspace.Service
+	Tokens        *apptoken.Service
+	ContentTypes  *appct.Service
+	Stories       *appstory.Service
+	Delivery      *appdelivery.Service
 	Assets        *appasset.Service
 	AssetDelivery *appassetdelivery.Service
 	NewRequestID  func() string
-	MaxBodyBytes int64
+	MaxBodyBytes  int64
 	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
 	MaxAssetBytes int64
 }

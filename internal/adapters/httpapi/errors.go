@@ -35,6 +35,12 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 		writeJSON(w, http.StatusForbidden, errorBody{Error: "forbidden"})
 	case errors.Is(err, domain.ErrUnauthorized):
 		writeJSON(w, http.StatusUnauthorized, errorBody{Error: "unauthorized"})
+	case errors.Is(err, domain.ErrNotImplemented):
+		writeJSON(w, http.StatusNotImplemented, errorBody{Error: "not implemented"})
+	case errors.Is(err, domain.ErrUpstream):
+		log.ErrorContext(r.Context(), "upstream failure",
+			"request_id", requestIDFrom(r.Context()), "err", err)
+		writeJSON(w, http.StatusBadGateway, errorBody{Error: "upstream image processing failed"})
 	default:
 		log.ErrorContext(r.Context(), "internal error",
 			"request_id", requestIDFrom(r.Context()), "err", err)

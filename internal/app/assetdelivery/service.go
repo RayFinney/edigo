@@ -20,12 +20,13 @@ type Repo interface {
 }
 
 type Service struct {
-	repo Repo
-	blob app.BlobStore
+	repo  Repo
+	blob  app.BlobStore
+	proxy ImageProxy // nil when imgproxy is not configured (transforms → 501)
 }
 
-func NewService(repo Repo, blob app.BlobStore) *Service {
-	return &Service{repo: repo, blob: blob}
+func NewService(repo Repo, blob app.BlobStore, proxy ImageProxy) *Service {
+	return &Service{repo: repo, blob: blob, proxy: proxy}
 }
 
 // resolve returns the asset when id and filename match a live row; every

@@ -15,6 +15,10 @@ var (
 	ErrConflict     = errors.New("conflict")
 	ErrForbidden    = errors.New("forbidden")
 	ErrUnauthorized = errors.New("unauthorized")
+	// ErrNotImplemented maps to 501 (e.g. transforms without imgproxy).
+	ErrNotImplemented = errors.New("not implemented")
+	// ErrUpstream maps to a generic 502 — upstream detail never leaks.
+	ErrUpstream = errors.New("upstream failure")
 )
 
 // ValidationError carries per-field problems. Field keys may be JSON paths

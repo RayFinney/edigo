@@ -27,6 +27,7 @@ import (
 	"github.com/sunzinet/edigo/internal/adapters/hooks"
 	"github.com/sunzinet/edigo/internal/adapters/hooks/examples"
 	"github.com/sunzinet/edigo/internal/adapters/httpapi"
+	"github.com/sunzinet/edigo/internal/adapters/imgproxy"
 	"github.com/sunzinet/edigo/internal/adapters/postgres"
 	"github.com/sunzinet/edigo/internal/adapters/s3"
 	"github.com/sunzinet/edigo/internal/adapters/system"
@@ -131,7 +132,17 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	assetRepo := postgres.NewAssetRepo(tm)
 	assetFolderRepo := postgres.NewAssetFolderRepo(tm)
 	assetSvc := appasset.NewService(assetRepo, assetFolderRepo, spaceRepo, blob, tm, clock, idGen, outbox, hookReg, http.DetectContentType, slogWarn{log})
-	assetDeliverySvc := appassetdelivery.NewService(assetRepo, blob)
+	var imageProxy appassetdelivery.ImageProxy
+	if u := os.Getenv("EDIGO_TEST_IMGPROXY_URL"); u != "" {
+		client, err := imgproxy.New(u,
+			os.Getenv("EDIGO_TEST_IMGPROXY_KEY"), os.Getenv("EDIGO_TEST_IMGPROXY_SALT"),
+			os.Getenv("EDIGO_TEST_S3_BUCKET"))
+		if err != nil {
+			t.Fatalf("imgproxy client: %v", err)
+		}
+		imageProxy = client
+	}
+	assetDeliverySvc := appassetdelivery.NewService(assetRepo, blob, imageProxy)
 
 	srv := httptest.NewServer(httpapi.New(httpapi.Deps{
 		Log: log, DB: pool, Auth: authSvc,
