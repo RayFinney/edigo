@@ -1,0 +1,108 @@
+{
+  "feature": "content-core",
+  "description": "Headless CMS content core: content-type schemas, story/folder tree, draft-published versioning, domain events + hook architecture (Go, hexagonal)",
+  "phase": "complete",
+  "completed_at": "2026-06-09",
+  "created_at": "2026-06-09T00:00:00Z",
+  "updated_at": "2026-06-09T00:00:00Z",
+  "linear": {
+    "team": null,
+    "project_id": null,
+    "issues": []
+  },
+  "po": {
+    "status": "complete",
+    "requirements_file": "requirements.md",
+    "context_file": "tasks/00-context.md",
+    "task_files": [
+      "tasks/01-project-skeleton.md",
+      "tasks/02-spaces-tokens-auth.md",
+      "tasks/03-content-types.md",
+      "tasks/04-stories-tree.md",
+      "tasks/05-versioning-publish.md",
+      "tasks/06-events-outbox.md",
+      "tasks/07-hooks.md",
+      "tasks/08-i18n-delivery-api.md"
+    ],
+    "decisions": {
+      "tenancy": "full multi-space support",
+      "i18n": "field-level, full mechanism",
+      "auth": "static space-scoped API tokens (management/delivery grades), RBAC deferred",
+      "tracking": "local task files"
+    }
+  },
+  "security": {
+    "status": "complete",
+    "review_file": "security-review.md",
+    "constraints": [
+      "T1/T2: root token min 32 chars + constant-time sha256 compare; API tokens from crypto/rand",
+      "T3: Authorization header and raw tokens never logged; raw token only in CreateToken response",
+      "T5/T6: tenant isolation — WHERE id AND space_id in every query; CTE space-scoped in anchor+recursive",
+      "T7/T8: published responses only from published_content; deleted_at IS NULL on every read; no 404 oracle",
+      "T9/T10: language code regex + __i18n__ reserved names; slug ^[a-z0-9-]+$ (traversal-free full_slug)",
+      "T11/T14: 5MiB body limit, depth-32 nesting cap, http.Server timeouts",
+      "T15/T16/T23/T24: generic 500s, parameterized SQL only, config redaction, request-id sanitization",
+      "T17/T18/T20: slim event payloads, metadata-only audit logs, ERROR on drop, panic recovery in hooks/subscribers",
+      "T12/T19/T25: documented boundaries — headless XSS, hook trust model, deploy-behind-TLS"
+    ],
+    "cleared": true
+  },
+  "dev": {
+    "status": "complete",
+    "tasks_completed": ["01", "02", "03", "04", "05", "06", "07", "08"],
+    "notes": [
+      "Docker unavailable on dev machine: integration tests are env-gated (EDIGO_TEST_DATABASE_URL) instead of testcontainers; they skip cleanly otherwise. DB-backed verify steps (migrations, integration suite, compose smoke) have NOT run yet",
+      "arch_test extended with stdlib denylist (net/http, database/sql) — plain stdlib-only rule would have allowed net/http in domain",
+      "Outbox forwarder hand-rolled (~80 lines, FOR UPDATE SKIP LOCKED, publish+mark in one tx) instead of watermill-sql — avoids database/sql second connection stack; Watermill core (GoChannel) is the bus as planned",
+      "Forwarded outbox rows are marked published_at, not deleted (recoverability; prune operationally)",
+      "Publish/unpublish/delete/revoke hooks receive structured cmds (PublishCmd etc.) instead of bare id strings so hooks have space context — required for the require-field example hook",
+      "Shared test fakes live in internal/app/apptest instead of per-package fakes_test.go files",
+      "story.create does not append a version row (only update/publish do, per FR5 letter)"
+    ],
+    "files_created": [
+      "go.mod", "go.sum", "docker-compose.yml", "README.md",
+      "cmd/edigo/main.go",
+      "internal/config/config.go",
+      "internal/arch_test.go",
+      "internal/domain/errors.go",
+      "internal/domain/event/{event,events}.go",
+      "internal/domain/space/space.go (+test)",
+      "internal/domain/token/token.go (+test)",
+      "internal/domain/contenttype/contenttype.go (+test)",
+      "internal/domain/story/{story,content,i18n,resolve}.go (+tests)",
+      "internal/app/{ports,hooknames}.go",
+      "internal/app/apptest/fakes.go",
+      "internal/app/space/service.go (+test)",
+      "internal/app/token/service.go",
+      "internal/app/auth/auth.go (+test)",
+      "internal/app/contenttype/service.go (+test)",
+      "internal/app/story/{service,publish}.go (+tests)",
+      "internal/app/delivery/service.go",
+      "internal/adapters/postgres/{postgres,tx,migrate,errors,spaces,tokens,contenttypes,stories,versions,outbox,delivery}.go",
+      "internal/adapters/postgres/migrations/0001..0006 (up+down)",
+      "internal/adapters/httpapi/{server,middleware,errors,auth,spaces,tokens,contenttypes,stories,versions,delivery}.go",
+      "internal/adapters/bus/{bus,forwarder,noop}.go (+test)",
+      "internal/adapters/bus/subscribers/audit.go",
+      "internal/adapters/hooks/{registry,noop}.go (+test)",
+      "internal/adapters/hooks/examples/require_field.go",
+      "internal/adapters/system/system.go",
+      "internal/integration/{harness,spaces,contenttypes,stories,versions,events,hooks,delivery}_test.go"
+    ],
+    "files_modified": [],
+    "blocked_on": null
+  },
+  "qa": {
+    "status": "complete",
+    "report_file": "qa-report.md",
+    "unit_tests": { "pass": 122, "fail": 0 },
+    "e2e_tests": { "pass": 11, "fail": 0 },
+    "iterations": 0,
+    "verdict": "PASS",
+    "notes": [
+      "Integration suite passed first run against live Postgres 16 — migrations, CTE, delivery queries all verified",
+      "Smoke test: boot, healthz, API round-trip, short-root-token rejection all green",
+      "All 26 security constraints VERIFIED (T11/T15 test gaps closed post-QA via httpapi/errors_test.go)",
+      "Backlog candidates: remove noop scaffolding; GetVersion liveness check; deep-clone published snapshot; broaden example-hook emptiness check"
+    ]
+  }
+}

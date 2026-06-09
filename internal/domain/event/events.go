@@ -1,0 +1,132 @@
+package event
+
+// Payload rule (security): ids, slugs, language context only — never raw
+// tokens, never full story content. There is intentionally no token event.
+
+// --- Space lifecycle ---
+
+type SpaceCreated struct {
+	Space string `json:"space_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e SpaceCreated) Type() string     { return "space.created" }
+func (e SpaceCreated) SpaceID() string  { return e.Space }
+func (e SpaceCreated) EntityID() string { return e.Space }
+
+type SpaceUpdated struct {
+	Space string `json:"space_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e SpaceUpdated) Type() string     { return "space.updated" }
+func (e SpaceUpdated) SpaceID() string  { return e.Space }
+func (e SpaceUpdated) EntityID() string { return e.Space }
+
+type SpaceDeleted struct {
+	Space string `json:"space_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e SpaceDeleted) Type() string     { return "space.deleted" }
+func (e SpaceDeleted) SpaceID() string  { return e.Space }
+func (e SpaceDeleted) EntityID() string { return e.Space }
+
+// --- ContentType lifecycle ---
+
+type ContentTypeCreated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"content_type_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e ContentTypeCreated) Type() string     { return "contenttype.created" }
+func (e ContentTypeCreated) SpaceID() string  { return e.Space }
+func (e ContentTypeCreated) EntityID() string { return e.ID }
+
+type ContentTypeUpdated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"content_type_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e ContentTypeUpdated) Type() string     { return "contenttype.updated" }
+func (e ContentTypeUpdated) SpaceID() string  { return e.Space }
+func (e ContentTypeUpdated) EntityID() string { return e.ID }
+
+type ContentTypeDeleted struct {
+	Space string `json:"space_id"`
+	ID    string `json:"content_type_id"`
+	Slug  string `json:"slug"`
+}
+
+func (e ContentTypeDeleted) Type() string     { return "contenttype.deleted" }
+func (e ContentTypeDeleted) SpaceID() string  { return e.Space }
+func (e ContentTypeDeleted) EntityID() string { return e.ID }
+
+// --- Story lifecycle ---
+
+type StoryCreated struct {
+	Space    string `json:"space_id"`
+	ID       string `json:"story_id"`
+	FullSlug string `json:"full_slug"`
+	IsFolder bool   `json:"is_folder"`
+}
+
+func (e StoryCreated) Type() string     { return "story.created" }
+func (e StoryCreated) SpaceID() string  { return e.Space }
+func (e StoryCreated) EntityID() string { return e.ID }
+
+type StoryUpdated struct {
+	Space    string `json:"space_id"`
+	ID       string `json:"story_id"`
+	FullSlug string `json:"full_slug"`
+}
+
+func (e StoryUpdated) Type() string     { return "story.updated" }
+func (e StoryUpdated) SpaceID() string  { return e.Space }
+func (e StoryUpdated) EntityID() string { return e.ID }
+
+type StoryMoved struct {
+	Space       string `json:"space_id"`
+	ID          string `json:"story_id"`
+	OldFullSlug string `json:"old_full_slug"`
+	NewFullSlug string `json:"new_full_slug"`
+}
+
+func (e StoryMoved) Type() string     { return "story.moved" }
+func (e StoryMoved) SpaceID() string  { return e.Space }
+func (e StoryMoved) EntityID() string { return e.ID }
+
+type StoryDeleted struct {
+	Space    string `json:"space_id"`
+	ID       string `json:"story_id"`
+	FullSlug string `json:"full_slug"`
+}
+
+func (e StoryDeleted) Type() string     { return "story.deleted" }
+func (e StoryDeleted) SpaceID() string  { return e.Space }
+func (e StoryDeleted) EntityID() string { return e.ID }
+
+type StoryPublished struct {
+	Space    string `json:"space_id"`
+	ID       string `json:"story_id"`
+	FullSlug string `json:"full_slug"`
+	// Languages lists the translation languages present in the published
+	// content (the space default is implied).
+	Languages []string `json:"languages"`
+}
+
+func (e StoryPublished) Type() string     { return "story.published" }
+func (e StoryPublished) SpaceID() string  { return e.Space }
+func (e StoryPublished) EntityID() string { return e.ID }
+
+type StoryUnpublished struct {
+	Space    string `json:"space_id"`
+	ID       string `json:"story_id"`
+	FullSlug string `json:"full_slug"`
+}
+
+func (e StoryUnpublished) Type() string     { return "story.unpublished" }
+func (e StoryUnpublished) SpaceID() string  { return e.Space }
+func (e StoryUnpublished) EntityID() string { return e.ID }

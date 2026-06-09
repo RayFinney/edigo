@@ -1,0 +1,24 @@
+package app
+
+// Hook point names — the public contract for synchronous extensions.
+// Constants are added as their use cases land; document new ones in the
+// README "Extending edigo" section.
+const (
+	HookSpaceCreate = "space.create"
+	HookSpaceUpdate = "space.update"
+	HookSpaceDelete = "space.delete"
+
+	HookTokenCreate = "token.create"
+	HookTokenRevoke = "token.revoke"
+
+	HookContentTypeCreate = "contenttype.create"
+	HookContentTypeUpdate = "contenttype.update"
+	HookContentTypeDelete = "contenttype.delete"
+
+	HookStoryCreate    = "story.create"
+	HookStoryUpdate    = "story.update"
+	HookStoryMove      = "story.move"
+	HookStoryDelete    = "story.delete"
+	HookStoryPublish   = "story.publish"
+	HookStoryUnpublish = "story.unpublish"
+)

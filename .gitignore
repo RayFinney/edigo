@@ -1,0 +1,18 @@
+# binaries
+edigo
+edigo.exe
+/bin/
+
+# test artifacts
+*.test
+coverage.out
+
+# editor/OS noise
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store
+
+# local env
+.env

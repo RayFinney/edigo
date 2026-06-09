@@ -1,0 +1,105 @@
+package httpapi
+
+import (
+	"net/http"
+	"time"
+
+	appspace "github.com/sunzinet/edigo/internal/app/space"
+	"github.com/sunzinet/edigo/internal/domain/space"
+)
+
+type spaceDTO struct {
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	Slug            string    `json:"slug"`
+	DefaultLanguage string    `json:"default_language"`
+	Languages       []string  `json:"languages"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func toSpaceDTO(s space.Space) spaceDTO {
+	return spaceDTO{
+		ID: s.ID, Name: s.Name, Slug: s.Slug,
+		DefaultLanguage: s.DefaultLanguage, Languages: s.Languages,
+		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+	}
+}
+
+type spaceHandlers struct {
+	svc *appspace.Service
+	log logger
+}
+
+func (h *spaceHandlers) create(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name            string   `json:"name"`
+		Slug            string   `json:"slug"`
+		DefaultLanguage string   `json:"default_language"`
+		Languages       []string `json:"languages"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	sp, err := h.svc.Create(r.Context(), appspace.CreateCmd{
+		Name: body.Name, Slug: body.Slug,
+		DefaultLanguage: body.DefaultLanguage, Languages: body.Languages,
+	})
+	if err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toSpaceDTO(sp))
+}
+
+func (h *spaceHandlers) update(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name            string   `json:"name"`
+		DefaultLanguage string   `json:"default_language"`
+		Languages       []string `json:"languages"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	sp, err := h.svc.Update(r.Context(), appspace.UpdateCmd{
+		ID: r.PathValue("spaceId"), Name: body.Name,
+		DefaultLanguage: body.DefaultLanguage, Languages: body.Languages,
+	})
+	if err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toSpaceDTO(sp))
+}
+
+func (h *spaceHandlers) get(w http.ResponseWriter, r *http.Request) {
+	sp, err := h.svc.Get(r.Context(), r.PathValue("spaceId"))
+	if err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toSpaceDTO(sp))
+}
+
+func (h *spaceHandlers) list(w http.ResponseWriter, r *http.Request) {
+	sps, err := h.svc.List(r.Context())
+	if err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	out := make([]spaceDTO, 0, len(sps))
+	for _, s := range sps {
+		out = append(out, toSpaceDTO(s))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"spaces": out})
+}
+
+func (h *spaceHandlers) delete(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.Delete(r.Context(), r.PathValue("spaceId")); err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
