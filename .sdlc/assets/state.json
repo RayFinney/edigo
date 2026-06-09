@@ -1,12 +1,51 @@
 {
   "feature": "assets",
   "description": "Asset pillar: S3/MinIO storage, asset entity + folders, alt-text i18n, asset field validation, public delivery, imgproxy image optimization (w/h/fit/q/format=auto), docs bootstrap",
-  "phase": "dev",
+  "phase": "complete",
+  "completed_at": "2026-06-09",
   "created_at": "2026-06-09T00:00:00Z",
   "updated_at": "2026-06-09T00:00:00Z",
   "linear": { "team": null, "project_id": null, "issues": [] },
   "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-storage-infra.md", "tasks/02-asset-domain.md", "tasks/03-asset-usecases.md", "tasks/04-management-api.md", "tasks/05-asset-refs-in-content.md", "tasks/06-public-delivery.md", "tasks/07-image-optimization.md", "tasks/08-docs-bootstrap.md"] },
   "security": { "status": "complete", "review_file": "security-review.md", "constraints": ["A1 route-keyed body-cap exemption", "A4 extension-derived content type + sniff cross-check", "A5 CSP sandbox on asset responses", "A7/A8 imgproxy resource caps, CDN posture documented", "A9/A10 signed internal-only imgproxy, ALLOWED_SOURCES", "A13 new secret redaction + hex/length validation", "A15/A16 shared not-deleted lookup, no 404 oracle", "A17 undifferentiated unknown-asset 422", "A19 public route outside withAuth + stories-401 regression test"], "cleared": true },
-  "dev": { "status": "pending", "tasks_completed": [], "files_created": [], "files_modified": [], "blocked_on": null },
-  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+  "dev": {
+    "status": "complete",
+    "tasks_completed": ["01", "02", "03", "04", "05", "06", "07", "08"],
+    "commits": ["30d8951", "4ebbc57", "0ecc31d", "79f734e", "6193db2", "2191fb9", "2e03119", "3aae016", "3370683"],
+    "notes": [
+      "arch guard caught net/http (DetectContentType) in app layer mid-run; resolved by injecting a ContentSniffer port; guard now exempts _test.go files (boundary governs shipped code)",
+      "asset rename moves the blob to the new storage key (URL/key consistency); type-changing renames rejected",
+      "integration harness uses in-memory BlobStore when EDIGO_TEST_S3_* unset; real MinIO + imgproxy exercised live this run (webp conversion + resize verified)",
+      "upload size known post-stream via counting reader (minio Put with size -1); empty uploads rejected after sniff"
+    ],
+    "files_created": [
+      "internal/domain/asset/*", "internal/app/asset/*", "internal/app/assetdelivery/*",
+      "internal/adapters/s3/store.go", "internal/adapters/imgproxy/*",
+      "internal/adapters/postgres/{assets,assetfolders}.go", "migrations/0007",
+      "internal/adapters/httpapi/{assets,assetfolders,assetdelivery}.go",
+      "docs/* (9 pages)", "docker-compose.override.yml",
+      "integration: assets/assetrefs/assetdelivery/imageopt tests"
+    ],
+    "files_modified": [
+      "config.go (+S3/imgproxy groups)", "docker-compose.yml (minio+imgproxy hardened)",
+      "ports.go (+BlobStore)", "hooknames.go", "events.go (+asset events)",
+      "story service (+AssetChecker)", "content.go (asset UUID rule)",
+      "middleware.go (route-keyed exemption)", "server.go (+routes)", "errors.go (+501/502)",
+      "main.go", "README.md"
+    ],
+    "blocked_on": null
+  },
+  "qa": {
+    "status": "complete",
+    "report_file": "qa-report.md",
+    "unit_tests": { "pass": 176, "fail": 0 },
+    "e2e_tests": { "pass": 20, "fail": 0 },
+    "iterations": 0,
+    "verdict": "PASS",
+    "notes": [
+      "Full stack verified live: Postgres + MinIO + imgproxy (real webp conversion, resize decode, signed paths)",
+      "All A1-A22 constraints VERIFIED; QA notes closed same-session (PartSize pin, A2 cap tests, PUT-semantics doc)",
+      "Backlog: S3 server-side copy for renames; HEAD-on-transform efficiency + If-None-Match/304"
+    ]
+  }
 }

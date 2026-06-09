@@ -13,7 +13,7 @@ What the server does with an upload:
 
 The response includes a ready-to-use `url` (`/cdn/v1/assets/{id}/{filename}`).
 
-Updates (`PUT .../assets/{assetId}`) change metadata only — filename (same type; the blob is moved so the URL stays consistent), folder, and per-language `alt`. Re-uploading content means a new asset. Deletes are soft; the binary is removed from storage best-effort.
+Updates (`PUT .../assets/{assetId}`) change metadata only — filename (same type; the blob is moved so the URL stays consistent), folder, and per-language `alt`. **PUT is full-replace**: always send the complete metadata (omitting `alt` clears all alt text; omitting `folder_id` moves the asset to the root). Re-uploading content means a new asset. Deletes are soft; the binary is removed from storage best-effort.
 
 ## Folders
 

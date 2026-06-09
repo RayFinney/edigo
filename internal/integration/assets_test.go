@@ -161,6 +161,40 @@ func TestAssetUploadRejections(t *testing.T) {
 	if status, _ := uploadAsset(t, srv, spaceID, rootToken, "a.png", pngFixture(t, 1, 1), "not-a-uuid"); status != http.StatusUnprocessableEntity {
 		t.Fatalf("bad folder id: expected 422, got %d", status)
 	}
+	// A2: multipart abuse — oversized field part, too many parts, unknown part
+	postMultipart := func(build func(mw *multipart.Writer)) int {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		build(mw)
+		mw.Close()
+		req, _ := http.NewRequest("POST", srv.URL+"/mgmt/v1/spaces/"+spaceID+"/assets", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer "+rootToken)
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if status := postMultipart(func(mw *multipart.Writer) {
+		_ = mw.WriteField("folder_id", strings.Repeat("x", 2<<10)) // 2 KiB field
+	}); status != http.StatusUnprocessableEntity {
+		t.Fatalf("oversized field part: expected 422, got %d", status)
+	}
+	if status := postMultipart(func(mw *multipart.Writer) {
+		for range 11 {
+			_ = mw.WriteField("folder_id", "")
+		}
+	}); status != http.StatusUnprocessableEntity {
+		t.Fatalf("too many parts: expected 422, got %d", status)
+	}
+	if status := postMultipart(func(mw *multipart.Writer) {
+		_ = mw.WriteField("evil", "x")
+	}); status != http.StatusUnprocessableEntity {
+		t.Fatalf("unknown part: expected 422, got %d", status)
+	}
+
 	// JSON route with lying multipart content type stays capped (A1):
 	// build >5MiB body against a JSON route
 	bigJSON := `{"name":"` + strings.Repeat("x", 6<<20) + `"}`

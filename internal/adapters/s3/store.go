@@ -47,6 +47,10 @@ func New(ctx context.Context, endpoint, accessKey, secretKey, bucket string, use
 func (s *Store) Put(ctx context.Context, key, contentType string, size int64, r io.Reader) error {
 	_, err := s.client.PutObject(ctx, s.bucket, key, r, size, minio.PutObjectOptions{
 		ContentType: contentType,
+		// With unknown size (-1), minio-go sizes its part buffer for a
+		// 5 TiB object (~537 MiB per upload) unless pinned — 16 MiB keeps
+		// concurrent uploads cheap while allowing files up to 160 GiB.
+		PartSize: 16 << 20,
 	})
 	if err != nil {
 		return fmt.Errorf("s3: put %s: %w", key, err)
