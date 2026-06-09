@@ -18,15 +18,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
+
+	"github.com/sunzinet/edigo/internal/domain"
 
 	"github.com/sunzinet/edigo/internal/adapters/bus"
 	"github.com/sunzinet/edigo/internal/adapters/hooks"
 	"github.com/sunzinet/edigo/internal/adapters/hooks/examples"
 	"github.com/sunzinet/edigo/internal/adapters/httpapi"
 	"github.com/sunzinet/edigo/internal/adapters/postgres"
+	"github.com/sunzinet/edigo/internal/adapters/s3"
 	"github.com/sunzinet/edigo/internal/adapters/system"
 	"github.com/sunzinet/edigo/internal/app"
+	appasset "github.com/sunzinet/edigo/internal/app/asset"
 	"github.com/sunzinet/edigo/internal/app/auth"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
@@ -110,14 +115,73 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		hookReg.RegisterBefore(app.HookStoryPublish, examples.RequireFieldOnPublish(cfg.requireField, storyRepo))
 	}
 
+	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
+	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
+	var blob app.BlobStore = newMemBlob()
+	if endpoint := os.Getenv("EDIGO_TEST_S3_ENDPOINT"); endpoint != "" {
+		s3Store, err := s3.New(context.Background(), endpoint,
+			os.Getenv("EDIGO_TEST_S3_ACCESS_KEY"), os.Getenv("EDIGO_TEST_S3_SECRET_KEY"),
+			os.Getenv("EDIGO_TEST_S3_BUCKET"), false)
+		if err != nil {
+			t.Fatalf("s3 store: %v", err)
+		}
+		blob = s3Store
+	}
+	assetRepo := postgres.NewAssetRepo(tm)
+	assetFolderRepo := postgres.NewAssetFolderRepo(tm)
+	assetSvc := appasset.NewService(assetRepo, assetFolderRepo, spaceRepo, blob, tm, clock, idGen, outbox, hookReg, http.DetectContentType, slogWarn{log})
+
 	srv := httptest.NewServer(httpapi.New(httpapi.Deps{
 		Log: log, DB: pool, Auth: authSvc,
 		Spaces: spaceSvc, Tokens: tokenSvc, ContentTypes: ctSvc, Stories: storySvc, Delivery: deliverySvc,
+		Assets:       assetSvc,
 		NewRequestID: idGen.NewID, MaxBodyBytes: 5 << 20,
+		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap
 	}))
 	t.Cleanup(srv.Close)
 	return srv, eventBus
 }
+
+// memBlob is the in-memory BlobStore used when no S3 endpoint is configured.
+type memBlob struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+}
+
+func newMemBlob() *memBlob { return &memBlob{objects: map[string][]byte{}} }
+
+func (b *memBlob) Put(_ context.Context, key, _ string, _ int64, r io.Reader) error {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.objects[key] = data
+	return nil
+}
+
+func (b *memBlob) Get(_ context.Context, key string) (io.ReadCloser, int64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	data, ok := b.objects[key]
+	if !ok {
+		return nil, 0, domain.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
+}
+
+func (b *memBlob) Delete(_ context.Context, key string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.objects, key)
+	return nil
+}
+
+// slogWarn adapts *slog.Logger to the asset service's Logger port.
+type slogWarn struct{ l *slog.Logger }
+
+func (s slogWarn) Warn(msg string, args ...any) { s.l.Warn(msg, args...) }
 
 // doJSON sends a request and decodes the JSON response (nil for 204/empty).
 func doJSON(t *testing.T, srv *httptest.Server, method, path, bearer string, body any) (int, map[string]any) {

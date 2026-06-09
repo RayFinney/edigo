@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -72,14 +73,33 @@ func JSONHeaders(next http.Handler) http.Handler {
 
 // MaxBody caps request body size on methods that carry one; exceeding it
 // surfaces as 413 via decodeJSON's MaxBytesError handling.
+//
+// The asset-upload route is exempt by ROUTE (never by content type — A1):
+// its handler applies the larger asset cap itself, so no request is ever
+// uncapped.
 func MaxBody(limit int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
 			case http.MethodPost, http.MethodPut, http.MethodPatch:
-				r.Body = http.MaxBytesReader(w, r.Body, limit)
+				if !isAssetUploadRoute(r) {
+					r.Body = http.MaxBytesReader(w, r.Body, limit)
+				}
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// isAssetUploadRoute matches exactly POST /mgmt/v1/spaces/{spaceId}/assets.
+func isAssetUploadRoute(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/mgmt/v1/spaces/")
+	if !ok {
+		return false
+	}
+	spaceID, tail, ok := strings.Cut(rest, "/")
+	return ok && spaceID != "" && tail == "assets"
 }

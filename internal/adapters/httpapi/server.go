@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	appasset "github.com/sunzinet/edigo/internal/app/asset"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
@@ -28,8 +29,11 @@ type Deps struct {
 	ContentTypes *appct.Service
 	Stories      *appstory.Service
 	Delivery     *appdelivery.Service
+	Assets       *appasset.Service
 	NewRequestID func() string
 	MaxBodyBytes int64
+	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
+	MaxAssetBytes int64
 }
 
 // New assembles the full handler chain: request-id → logging → json headers →
@@ -83,6 +87,19 @@ func New(d Deps) http.Handler {
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions", requireSpaceManage(d.Log, sth.listVersions))
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}", requireSpaceManage(d.Log, sth.getVersion))
 	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}/restore", requireSpaceManage(d.Log, sth.restore))
+
+	ah := &assetHandlers{svc: d.Assets, maxAssetBytes: d.MaxAssetBytes, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/assets", requireSpaceManage(d.Log, ah.upload))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets", requireSpaceManage(d.Log, ah.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.delete))
+
+	afh := &assetFolderHandlers{svc: d.Assets, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/asset-folders", requireSpaceManage(d.Log, afh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/asset-folders", requireSpaceManage(d.Log, afh.list))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", requireSpaceManage(d.Log, afh.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", requireSpaceManage(d.Log, afh.delete))
 
 	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Log, mgmt))
 
