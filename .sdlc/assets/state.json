@@ -1,0 +1,12 @@
+{
+  "feature": "assets",
+  "description": "Asset pillar: S3/MinIO storage, asset entity + folders, alt-text i18n, asset field validation, public delivery, imgproxy image optimization (w/h/fit/q/format=auto), docs bootstrap",
+  "phase": "dev",
+  "created_at": "2026-06-09T00:00:00Z",
+  "updated_at": "2026-06-09T00:00:00Z",
+  "linear": { "team": null, "project_id": null, "issues": [] },
+  "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-storage-infra.md", "tasks/02-asset-domain.md", "tasks/03-asset-usecases.md", "tasks/04-management-api.md", "tasks/05-asset-refs-in-content.md", "tasks/06-public-delivery.md", "tasks/07-image-optimization.md", "tasks/08-docs-bootstrap.md"] },
+  "security": { "status": "complete", "review_file": "security-review.md", "constraints": ["A1 route-keyed body-cap exemption", "A4 extension-derived content type + sniff cross-check", "A5 CSP sandbox on asset responses", "A7/A8 imgproxy resource caps, CDN posture documented", "A9/A10 signed internal-only imgproxy, ALLOWED_SOURCES", "A13 new secret redaction + hex/length validation", "A15/A16 shared not-deleted lookup, no 404 oracle", "A17 undifferentiated unknown-asset 422", "A19 public route outside withAuth + stories-401 regression test"], "cleared": true },
+  "dev": { "status": "pending", "tasks_completed": [], "files_created": [], "files_modified": [], "blocked_on": null },
+  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+}
