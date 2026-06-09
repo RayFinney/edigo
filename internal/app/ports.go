@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/sunzinet/edigo/internal/domain/event"
@@ -28,6 +29,18 @@ type IDGenerator interface {
 // OutboxAppender persists events in the surrounding transaction (same ctx).
 type OutboxAppender interface {
 	Append(ctx context.Context, events ...event.Event) error
+}
+
+// BlobStore is the binary storage port (S3-compatible in production).
+// Keys are "<spaceID>/<assetID>/<filename>", built exclusively by the asset
+// domain's StorageKey helper.
+type BlobStore interface {
+	Put(ctx context.Context, key, contentType string, size int64, r io.Reader) error
+	// Get returns the object stream and its size; domain.ErrNotFound for
+	// missing keys.
+	Get(ctx context.Context, key string) (io.ReadCloser, int64, error)
+	// Delete is idempotent: deleting a missing key is not an error.
+	Delete(ctx context.Context, key string) error
 }
 
 // BeforeHook may return a mutated command or an error to veto the use case.

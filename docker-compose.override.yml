@@ -1,0 +1,7 @@
+# Development override (applied automatically by `docker compose up`).
+# Publishes imgproxy on loopback so the host-run edigo binary and the
+# integration tests can reach it. NEVER use this file in production.
+services:
+  imgproxy:
+    ports:
+      - "127.0.0.1:8081:8080"
