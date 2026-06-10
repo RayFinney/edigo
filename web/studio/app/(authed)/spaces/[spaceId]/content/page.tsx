@@ -176,6 +176,12 @@ function TreeRow({
         )}
         <span className="text-xs text-muted-foreground">{node.slug}</span>
         {node.is_folder ? <Badge variant="outline">folder</Badge> : null}
+        {!node.is_folder ? (
+          <span
+            className={`size-2 rounded-full ${node.published_at !== null ? "bg-green-500" : "bg-gray-300 dark:bg-gray-600"}`}
+            title={node.published_at !== null ? `published ${new Date(node.published_at).toLocaleString()}` : "never published"}
+          />
+        ) : null}
         <div className="ml-auto opacity-0 group-hover:opacity-100">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -187,6 +193,11 @@ function TreeRow({
               {node.is_folder ? (
                 <DropdownMenuItem onClick={() => onAction({ kind: "create", parentId: node.id })}>
                   New inside
+                </DropdownMenuItem>
+              ) : null}
+              {!node.is_folder ? (
+                <DropdownMenuItem asChild>
+                  <Link href={`/spaces/${spaceId}/content/story/${node.id}/visual`}>Visual editor</Link>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={() => onAction({ kind: "rename", node })}>Rename</DropdownMenuItem>

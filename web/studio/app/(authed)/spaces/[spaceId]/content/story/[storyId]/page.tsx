@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,11 +133,17 @@ export default function StoryEditorPage() {
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
         <span>/{story.data.full_slug}</span>
         {contentType !== undefined ? <Badge variant="outline">{contentType.slug}</Badge> : null}
+        <Badge variant={story.data.published_at !== null ? "default" : "secondary"}>
+          {story.data.published_at !== null ? "published" : "draft"}
+        </Badge>
         {dirty ? <span>· unsaved changes</span> : null}
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Input className="max-w-xs font-medium" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="ml-auto flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`/spaces/${spaceId}/content/story/${storyId}/visual`}>Visual editor</Link>
+          </Button>
           <VersionsSheet spaceId={spaceId} storyId={storyId} onRestored={invalidate} />
           <Button variant="outline" onClick={() => unpublish.mutate()} disabled={unpublish.isPending}>
             Unpublish
