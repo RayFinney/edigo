@@ -1,7 +1,8 @@
 import { draftMode } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   (await draftMode()).disable();
-  return NextResponse.redirect(new URL("/", request.nextUrl.origin), 307);
+  // Relative Location: same-origin by construction, container-safe.
+  return new NextResponse(null, { status: 307, headers: { Location: "/" } });
 }

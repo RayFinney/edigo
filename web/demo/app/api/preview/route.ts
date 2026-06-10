@@ -36,5 +36,7 @@ export async function GET(request: NextRequest) {
 
   (await draftMode()).enable();
   const target = safePath(request.nextUrl.searchParams.get("slug"));
-  return NextResponse.redirect(new URL(target, request.nextUrl.origin), 307);
+  // Relative Location: same-origin by construction [B9] — and immune to the
+  // standalone server reporting its bind address (0.0.0.0) as nextUrl.origin.
+  return new NextResponse(null, { status: 307, headers: { Location: target } });
 }
