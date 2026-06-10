@@ -26,11 +26,14 @@ import { StoryForm } from "./story-form";
 
 type Blok = Record<string, unknown>;
 
-// Stable client-side keys by object identity — bloks may not carry extra
-// keys (the server rejects unknown content keys), so identity is the anchor.
+// Stable keys: the server-assigned _uid when present — edits produce NEW
+// blok objects (shallow immutable updates), and identity-based keys would
+// remount the card on every keystroke, dropping input focus. Only brand-new
+// bloks (no _uid until the first save) fall back to object identity.
 const blokKeys = new WeakMap<object, string>();
 let keyCounter = 0;
-function keyOf(blok: object): string {
+function keyOf(blok: Blok): string {
+  if (typeof blok._uid === "string" && blok._uid !== "") return blok._uid;
   let key = blokKeys.get(blok);
   if (key === undefined) {
     keyCounter += 1;

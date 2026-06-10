@@ -115,7 +115,11 @@ export default function VisualEditorPage() {
 
   const save = useMutation({
     mutationFn: () => api<StoryNode>("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}`, { name, content }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // Own save: record the new updated_at BEFORE the refetch lands so the
+      // load-effect doesn't replace local state (and remount the form,
+      // dropping input focus). Foreign changes still reload (P5).
+      setLoadedAt(saved.updated_at);
       setPublishErrors(null);
       invalidate();
     },
@@ -128,9 +132,10 @@ export default function VisualEditorPage() {
   const publish = useMutation({
     mutationFn: async () => {
       if (dirty) await save.mutateAsync();
-      return api("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/publish`);
+      return api<StoryNode>("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/publish`);
     },
-    onSuccess: () => {
+    onSuccess: (published) => {
+      setLoadedAt(published.updated_at); // publish bumps updated_at, content unchanged
       setPublishErrors(null);
       invalidate();
       toast.success("Published");

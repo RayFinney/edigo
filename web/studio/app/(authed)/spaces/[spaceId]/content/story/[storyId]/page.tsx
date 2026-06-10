@@ -84,7 +84,9 @@ export default function StoryEditorPage() {
 
   const save = useMutation({
     mutationFn: () => api<StoryNode>("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}`, { name, content }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // own save: keep local state (and focus) — see visual editor (P5)
+      setLoadedAt(saved.updated_at);
       setPublishErrors(null);
       invalidate();
       toast.success("Draft saved");
@@ -96,8 +98,9 @@ export default function StoryEditorPage() {
   });
 
   const publish = useMutation({
-    mutationFn: () => api("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/publish`),
-    onSuccess: () => {
+    mutationFn: () => api<StoryNode>("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/publish`),
+    onSuccess: (published) => {
+      setLoadedAt(published.updated_at);
       setPublishErrors(null);
       invalidate();
       toast.success("Published");
@@ -113,8 +116,9 @@ export default function StoryEditorPage() {
   });
 
   const unpublish = useMutation({
-    mutationFn: () => api("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/unpublish`),
-    onSuccess: () => {
+    mutationFn: () => api<StoryNode>("PUT", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}/unpublish`),
+    onSuccess: (unpublished) => {
+      setLoadedAt(unpublished.updated_at);
       invalidate();
       toast.success("Unpublished");
     },
