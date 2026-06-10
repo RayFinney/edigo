@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/sunzinet/edigo/internal/domain/rbac"
+
 	appasset "github.com/sunzinet/edigo/internal/app/asset"
 	appassetdelivery "github.com/sunzinet/edigo/internal/app/assetdelivery"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
@@ -32,6 +34,8 @@ type Deps struct {
 	Delivery      *appdelivery.Service
 	Assets        *appasset.Service
 	AssetDelivery *appassetdelivery.Service
+	Sessions      SessionValidator
+	Roles         RoleResolver
 	NewRequestID  func() string
 	MaxBodyBytes  int64
 	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
@@ -55,62 +59,64 @@ func New(d Deps) http.Handler {
 	})
 
 	// Management API: everything under /mgmt/v1 requires a resolved
-	// principal; route guards narrow further.
+	// principal; route guards apply the RBAC action matrix (FR4).
 	mgmt := http.NewServeMux()
+	g := &guard{log: d.Log, roles: d.Roles}
 	sh := &spaceHandlers{svc: d.Spaces, log: d.Log}
 	th := &tokenHandlers{svc: d.Tokens, log: d.Log}
 
-	mgmt.HandleFunc("POST /mgmt/v1/spaces", requireRoot(d.Log, sh.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces", requireRoot(d.Log, sh.list))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}", requireSpaceManage(d.Log, sh.get))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}", requireSpaceManage(d.Log, sh.update))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}", requireSpaceManage(d.Log, sh.delete))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces", g.requireRoot(sh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces", g.requireRoot(sh.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}", g.spaceMember(sh.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}", g.space(rbac.SpaceManage, sh.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}", g.space(rbac.SpaceManage, sh.delete))
 
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/tokens", requireSpaceManage(d.Log, th.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/tokens", requireSpaceManage(d.Log, th.list))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/tokens/{tokenId}", requireSpaceManage(d.Log, th.revoke))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/tokens", g.space(rbac.SpaceManage, th.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/tokens", g.space(rbac.SpaceManage, th.list))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/tokens/{tokenId}", g.space(rbac.SpaceManage, th.revoke))
 
 	cth := &contentTypeHandlers{svc: d.ContentTypes, log: d.Log}
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/content-types", requireSpaceManage(d.Log, cth.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/content-types", requireSpaceManage(d.Log, cth.list))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", requireSpaceManage(d.Log, cth.get))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", requireSpaceManage(d.Log, cth.update))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", requireSpaceManage(d.Log, cth.delete))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/content-types", g.space(rbac.TypesManage, cth.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/content-types", g.spaceMember(cth.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", g.spaceMember(cth.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", g.space(rbac.TypesManage, cth.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/content-types/{typeId}", g.space(rbac.TypesManage, cth.delete))
 
 	sth := &storyHandlers{svc: d.Stories, log: d.Log}
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories", requireSpaceManage(d.Log, sth.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories", requireSpaceManage(d.Log, sth.list))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}", requireSpaceManage(d.Log, sth.get))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}", requireSpaceManage(d.Log, sth.update))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/move", requireSpaceManage(d.Log, sth.move))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/stories/{storyId}", requireSpaceManage(d.Log, sth.delete))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/publish", requireSpaceManage(d.Log, sth.publish))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/unpublish", requireSpaceManage(d.Log, sth.unpublish))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions", requireSpaceManage(d.Log, sth.listVersions))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}", requireSpaceManage(d.Log, sth.getVersion))
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}/restore", requireSpaceManage(d.Log, sth.restore))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories", g.space(rbac.ContentWrite, sth.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories", g.space(rbac.ContentRead, sth.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}", g.space(rbac.ContentRead, sth.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}", g.space(rbac.ContentWrite, sth.update))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/move", g.space(rbac.ContentWrite, sth.move))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/stories/{storyId}", g.space(rbac.ContentWrite, sth.delete))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/publish", g.space(rbac.ContentPublish, sth.publish))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/unpublish", g.space(rbac.ContentPublish, sth.unpublish))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions", g.space(rbac.ContentRead, sth.listVersions))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}", g.space(rbac.ContentRead, sth.getVersion))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}/restore", g.space(rbac.ContentWrite, sth.restore))
 
 	ah := &assetHandlers{svc: d.Assets, maxAssetBytes: d.MaxAssetBytes, log: d.Log}
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/assets", requireSpaceManage(d.Log, ah.upload))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets", requireSpaceManage(d.Log, ah.list))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.get))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.update))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/assets/{assetId}", requireSpaceManage(d.Log, ah.delete))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/assets", g.space(rbac.AssetsWrite, ah.upload))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets", g.spaceMember(ah.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/assets/{assetId}", g.spaceMember(ah.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/assets/{assetId}", g.space(rbac.AssetsWrite, ah.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/assets/{assetId}", g.space(rbac.AssetsWrite, ah.delete))
 
 	afh := &assetFolderHandlers{svc: d.Assets, log: d.Log}
-	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/asset-folders", requireSpaceManage(d.Log, afh.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/asset-folders", requireSpaceManage(d.Log, afh.list))
-	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", requireSpaceManage(d.Log, afh.update))
-	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", requireSpaceManage(d.Log, afh.delete))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/asset-folders", g.space(rbac.AssetsWrite, afh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/asset-folders", g.spaceMember(afh.list))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", g.space(rbac.AssetsWrite, afh.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", g.space(rbac.AssetsWrite, afh.delete))
 
-	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Log, mgmt))
+	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Sessions, d.Log, csrfGuard(d.Log, mgmt)))
 
 	// Delivery API: read-only, space inferred from the token.
 	cdn := http.NewServeMux()
 	dh := &deliveryHandlers{svc: d.Delivery, log: d.Log}
 	cdn.HandleFunc("GET /cdn/v1/stories", dh.list)
 	cdn.HandleFunc("GET /cdn/v1/stories/{fullSlug...}", dh.get)
-	mux.Handle("/cdn/v1/", withAuth(d.Auth, d.Log, cdn))
+	// nil SessionValidator: a session cookie is never honored on /cdn (U13)
+	mux.Handle("/cdn/v1/", withAuth(d.Auth, nil, d.Log, cdn))
 
 	// Public asset delivery: the ONLY unauthenticated route, registered as
 	// an exact pattern on the outer mux so the /cdn/v1/ auth wrapper above

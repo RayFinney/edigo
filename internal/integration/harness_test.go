@@ -20,6 +20,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/sunzinet/edigo/internal/domain"
 
@@ -37,9 +38,12 @@ import (
 	"github.com/sunzinet/edigo/internal/app/auth"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
+	apprbac "github.com/sunzinet/edigo/internal/app/rbac"
+	appsession "github.com/sunzinet/edigo/internal/app/session"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
 	appstory "github.com/sunzinet/edigo/internal/app/story"
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
+	appuser "github.com/sunzinet/edigo/internal/app/user"
 )
 
 const rootToken = "integration-root-token-0123456789abcdef"
@@ -117,6 +121,17 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		hookReg.RegisterBefore(app.HookStoryPublish, examples.RequireFieldOnPublish(cfg.requireField, storyRepo))
 	}
 
+	gate := appsession.NewGate(4)
+	throttle := appsession.NewThrottle(clock)
+	userRepo := postgres.NewUserRepo(tm)
+	sessionRepo := postgres.NewSessionRepo(tm)
+	sessionSvc := appsession.NewService(userRepo, sessionRepo, gate, throttle, clock, idGen, rand.Reader, 7*24*time.Hour)
+	userSvc := appuser.NewService(userRepo, sessionSvc, tm, clock, idGen, outbox, hookReg, rand.Reader)
+	roleRepo := postgres.NewRoleRepo(tm)
+	memberRepo := postgres.NewMembershipRepo(tm)
+	rbacSvc := apprbac.NewService(roleRepo, memberRepo, userRepo.Exists, tm, clock, idGen, outbox, hookReg)
+	_, _ = userSvc, rbacSvc
+
 	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
 	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
 	var blob app.BlobStore = newMemBlob()
@@ -149,6 +164,8 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		Spaces: spaceSvc, Tokens: tokenSvc, ContentTypes: ctSvc, Stories: storySvc, Delivery: deliverySvc,
 		Assets:        assetSvc,
 		AssetDelivery: assetDeliverySvc,
+		Sessions:      sessionSvc,
+		Roles:         memberRepo,
 		NewRequestID:  idGen.NewID, MaxBodyBytes: 5 << 20,
 		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap
 	}))

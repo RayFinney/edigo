@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/sunzinet/edigo/internal/app/authz"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/token"
@@ -33,17 +34,18 @@ type deliveryHandlers struct {
 
 // deliveryAuth resolves the space from the token (no space in the path) and
 // enforces version permissions: published-only delivery tokens may not read
-// drafts. The root token carries no space and is rejected here.
+// drafts. Only token principals are valid here — root carries no space and
+// user sessions are never honored on delivery routes (U13).
 func (h *deliveryHandlers) deliveryAuth(r *http.Request) (spaceID, version string, err error) {
-	a := authFrom(r.Context())
-	if a.SpaceID == "" {
+	p := authz.PrincipalFrom(r.Context())
+	if p.Kind != authz.KindToken || p.SpaceID == "" {
 		return "", "", domain.ErrForbidden
 	}
 	version = r.URL.Query().Get("version")
-	if version == appdelivery.VersionDraft && a.Grade == token.GradeDelivery && a.PublishedOnly {
+	if version == appdelivery.VersionDraft && p.Grade == token.GradeDelivery && p.PublishedOnly {
 		return "", "", domain.ErrForbidden
 	}
-	return a.SpaceID, version, nil
+	return p.SpaceID, version, nil
 }
 
 func (h *deliveryHandlers) get(w http.ResponseWriter, r *http.Request) {

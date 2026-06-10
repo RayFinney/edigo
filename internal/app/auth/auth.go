@@ -18,6 +18,7 @@ type TokenStore interface {
 
 type Auth struct {
 	IsRoot        bool
+	TokenID       string
 	SpaceID       string
 	Grade         token.Grade
 	PublishedOnly bool
@@ -53,5 +54,5 @@ func (s *Service) Authenticate(ctx context.Context, bearer string) (Auth, error)
 	if err != nil {
 		return Auth{}, domain.ErrUnauthorized
 	}
-	return Auth{SpaceID: t.SpaceID, Grade: t.Grade, PublishedOnly: t.PublishedOnly}, nil
+	return Auth{TokenID: t.ID, SpaceID: t.SpaceID, Grade: t.Grade, PublishedOnly: t.PublishedOnly}, nil
 }
