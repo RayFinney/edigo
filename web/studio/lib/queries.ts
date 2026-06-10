@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { ContentType, Space, StoryList, StoryNode } from "./types";
+import type { Asset, AssetFolder, ContentType, Space, StoryList, StoryNode } from "./types";
 
 export function useSpaces() {
   return useQuery({
@@ -37,6 +37,33 @@ export function useStory(spaceId: string, storyId: string) {
   return useQuery({
     queryKey: ["story", spaceId, storyId],
     queryFn: () => api<StoryNode>("GET", `/mgmt/v1/spaces/${spaceId}/stories/${storyId}`),
+  });
+}
+
+export interface AssetList {
+  assets: Asset[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+// search overrides the folder scope (empty folder param = all assets).
+export function useAssets(spaceId: string, folderKey: string, search: string) {
+  const scope = search !== "" ? `search=${encodeURIComponent(search)}` : `folder=${folderKey}`;
+  return useInfiniteQuery({
+    queryKey: ["assets", spaceId, folderKey, search],
+    queryFn: ({ pageParam }) =>
+      api<AssetList>("GET", `/mgmt/v1/spaces/${spaceId}/assets?${scope}&page=${pageParam}&per_page=30`),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.per_page < last.total ? last.page + 1 : undefined),
+  });
+}
+
+export function useAssetFolders(spaceId: string) {
+  return useQuery({
+    queryKey: ["asset-folders", spaceId],
+    queryFn: async () =>
+      (await api<{ folders: AssetFolder[] }>("GET", `/mgmt/v1/spaces/${spaceId}/asset-folders`)).folders,
   });
 }
 

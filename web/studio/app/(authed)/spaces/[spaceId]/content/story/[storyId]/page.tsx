@@ -17,6 +17,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AssetField } from "@/components/asset-picker";
 import { StoryForm } from "@/components/story-form/story-form";
 import { api, ApiError } from "@/lib/api";
 import { useContentTypes, useSpace, useStory } from "@/lib/queries";
@@ -183,6 +184,9 @@ export default function StoryEditorPage() {
           defaultLanguage={space.data.default_language}
           nestableTypes={nestableTypes}
           onChange={setContent}
+          renderAssetPicker={(value, disabled, onValue) => (
+            <AssetField spaceId={spaceId} value={value} disabled={disabled} onValue={onValue} />
+          )}
         />
       ) : (
         <p className="text-sm text-destructive">Content type not found.</p>
