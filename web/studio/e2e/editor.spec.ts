@@ -6,15 +6,19 @@ import { expect, test, type Page } from "@playwright/test";
 
 const EMAIL = process.env.STUDIO_EMAIL ?? "";
 const PASSWORD = process.env.STUDIO_PASSWORD ?? "";
+// the locking test needs a DIFFERENT user (locks are per-user — two tabs of
+// the same user share the lock by design)
+const EMAIL2 = process.env.STUDIO_EMAIL2 ?? "";
+const PASSWORD2 = process.env.STUDIO_PASSWORD2 ?? "";
 
 test.beforeEach(() => {
   test.skip(EMAIL === "" || PASSWORD === "", "STUDIO_EMAIL / STUDIO_PASSWORD not set");
 });
 
-async function login(page: Page) {
+async function login(page: Page, email = EMAIL, password = PASSWORD) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Spaces" })).toBeVisible({ timeout: 15_000 });
 }
@@ -34,10 +38,9 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   const frame = page.frameLocator('iframe[title="preview"]');
   await expect(frame.locator("h1")).toBeVisible({ timeout: 10_000 });
 
-  // expand the hero card and type into its first field (headline)
-  const heroCard = page.locator("div", { has: page.getByText("hero", { exact: true }) }).locator("..").first();
+  // expand the hero card and type into its headline field
   await page.getByText("hero", { exact: true }).first().click();
-  const headline = page.locator('aside input[type="text"], aside input:not([type])').first();
+  const headline = page.getByTestId("field-headline").locator("input");
   await expect(headline).toBeVisible();
   const marker = `E2E live edit ${Date.now() % 100000}`;
   await headline.fill(marker);
@@ -50,9 +53,7 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   await page.getByText("hero", { exact: true }).first().click(); // collapse
   await expect(headline).not.toBeVisible();
   await frame.locator("h1").click();
-  await expect(page.locator('aside input[type="text"], aside input:not([type])').first()).toBeVisible({
-    timeout: 5_000,
-  });
+  await expect(page.getByTestId("field-headline").locator("input")).toBeVisible({ timeout: 5_000 });
 
   // autosave then publish
   await expect(page.getByTestId("save-button")).toHaveText("Saved", { timeout: 10_000 });
@@ -60,13 +61,14 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   await expect(page.getByText("Published", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 });
 
-test("locking: second session sees the banner and can take over", async ({ page, browser }) => {
+test("locking: second editor sees the banner and can take over", async ({ page, browser }) => {
+  test.skip(EMAIL2 === "" || PASSWORD2 === "", "STUDIO_EMAIL2 / STUDIO_PASSWORD2 not set");
   await login(page);
   await openHomeInEditor(page);
 
   const second = await browser.newContext();
   const page2 = await second.newPage();
-  await login(page2);
+  await login(page2, EMAIL2, PASSWORD2);
   await openHomeInEditor(page2);
 
   await expect(page2.getByTestId("lock-banner")).toBeVisible({ timeout: 10_000 });

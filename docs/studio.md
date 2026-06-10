@@ -50,7 +50,8 @@ The space picker lists **your** spaces (instance admins see all — `GET /spaces
 - **Content** — the story tree: lazy folder expansion, create stories (root types) and folders with auto-slugs, rename, move via folder picker (descendant slugs recompute), delete (non-empty folders refuse). Click a story to edit.
 - **Story editor** — the form is generated from the schema. Language tabs edit `__i18n__` overlays for translatable fields (untranslated values show a fallback badge); structure (add/remove/reorder bloks) is edited in the default language. Bloks reorder by drag handle; richtext is a raw JSON editor in v1. **Save draft** then **Publish** (validation errors land inline); version history (with restore-as-draft) sits behind the clock icon.
 - **Assets** — folders, search, multi-file upload (the CMS sniffs types and enforces the size cap), thumbnails through the image pipeline, per-language alt text, copy public path. SVG never renders inline anywhere in the studio.
-- **Settings** — Tokens / Webhooks / Remote hooks / Roles / Members. **Every secret (token value, webhook or remote-hook signing secret) is shown exactly once** in a copy dialog and cannot be retrieved later — rotation creates a fresh one.
+- **Visual editor** — per story, when a [preview target](visual-editor.md) covers it: live preview, click-to-select, autosave, single-editor locking.
+- **Settings** — Preview targets / Tokens / Webhooks / Remote hooks / Roles / Members. **Every secret (token value, webhook or remote-hook signing secret) is shown exactly once** in a copy dialog and cannot be retrieved later — rotation creates a fresh one.
 
 ## Operational notes
 

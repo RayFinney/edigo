@@ -26,7 +26,7 @@ Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editi
 | Repo | **Monorepo** — Go at root, `web/` apps + `packages/` JS libs via pnpm workspaces (introduced in run 5) |
 | Frontend SDK | `packages/bridge` (vanilla TS, framework-agnostic) + `packages/sdk-react` (React/Next.js helpers) |
 | Plugins | Signed **webhooks** (async) + **remote-hook protocol** (sync HTTP callback, mutate/veto, strict timeout) + official **Node plugin host** (`packages/plugin-host`) wrapping both with a TS API |
-| Editor concurrency | **Single-editor locking** via one WS presence channel (also carries publish notifications) |
+| Editor concurrency | **Single-editor locking** — v1 (run 7): REST soft-lock with heartbeat/poll (Next.js rewrites can't proxy WS upgrades and the Lax cookie doesn't flow cross-origin); WS presence channel + publish notifications revisit in run 8+ |
 | Documentation | Markdown content in `docs/` at repo root; rendered by `web/docs` (Next.js + react-markdown, hand-rolled — run-5 PO decision; Fumadocs migration deferred to run 8). Every run from run 2 on ends with a documentation task writing/updating the `docs/` pages for what it shipped |
 | Workspace tooling | pnpm workspaces, plain `pnpm -r` scripts (run-5 PO decision; no turborepo) |
 

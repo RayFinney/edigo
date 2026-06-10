@@ -63,7 +63,7 @@ export function StoryForm({
         const untranslated = !isDefaultLang && translatable && value === undefined;
 
         return (
-          <div key={field.name} className="grid gap-1.5">
+          <div key={field.name} className="grid gap-1.5" data-testid={`field-${field.name}`}>
             <div className="flex items-center gap-2">
               <Label className="text-sm">{field.name}</Label>
               <span className="text-xs text-muted-foreground">{field.type}</span>

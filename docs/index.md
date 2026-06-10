@@ -33,7 +33,7 @@ Hexagonal — a pure domain core, use cases behind ports, adapters at the edge. 
 | Webhooks + remote hooks + Node plugin host | ✅ shipped |
 | Bridge protocol + frontend SDKs (@edigo/bridge, @edigo/sdk-react) | ✅ shipped |
 | Studio (management UI: types, content, assets, settings) | ✅ shipped |
-| Visual editor | 🔜 run 7 |
+| Visual editor (live preview, click-to-select, autosave, locking) | ✅ shipped |
 
 ## Reading guide
 
@@ -44,6 +44,7 @@ Hexagonal — a pure domain core, use cases behind ports, adapters at the edge. 
 - [Assets](assets.md) — upload, folders, image optimization
 - [Users & roles](users-and-roles.md) — accounts, sessions/CSRF, RBAC cookbook
 - [Studio](studio.md) — the management UI: setup, auth model, screen guide
+- [Visual editor](visual-editor.md) — live preview editing, preview targets, locking
 - [Webhooks & plugins](webhooks-and-plugins.md) — events out, remote hooks, @edigo/plugin-host
 - [Bridge protocol](bridge-protocol.md) — the visual editor's postMessage contract
 - [React SDK](sdk-react.md) — component rendering, fetch helpers, live preview
