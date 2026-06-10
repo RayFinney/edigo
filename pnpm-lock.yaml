@@ -8,6 +8,15 @@ importers:
 
   .: {}
 
+  packages/bridge:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.2
+        version: 25.9.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/plugin-host:
     devDependencies:
       '@types/node':
