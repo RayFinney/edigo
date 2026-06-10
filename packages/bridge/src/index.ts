@@ -51,10 +51,6 @@ function applyHighlight(uid: string | null): void {
   }
 }
 
-function annotatedUid(target: EventTarget | null): string | null {
-  return annotatedComponent(target)?.uid ?? null;
-}
-
 function annotatedComponent(target: EventTarget | null): { el: Element; uid: string } | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest("[data-edigo-uid]");

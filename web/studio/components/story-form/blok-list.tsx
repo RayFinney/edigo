@@ -118,7 +118,12 @@ export function BlokListEditor({
               nestableTypes={nestableTypes}
               depth={depth}
               structureLocked={structureLocked}
-              onChange={(next) => onChange(value.map((b, j) => (j === i ? next : b)))}
+              onChange={(next) => {
+                // carry the client key across edits of not-yet-saved bloks
+                // (no _uid yet) so the card doesn't remount per keystroke
+                if (typeof blok._uid !== "string" || blok._uid === "") blokKeys.set(next, keyOf(blok));
+                onChange(value.map((b, j) => (j === i ? next : b)));
+              }}
               onRemove={() => onChange(value.filter((_, j) => j !== i))}
               renderAssetPicker={renderAssetPicker}
               selection={selection}
