@@ -520,7 +520,12 @@ const previewSecret = randomBytes(24).toString("hex");
 if (previewOrigin !== undefined) {
   const origin = previewOrigin.replace(/\/+$/, "");
   const space = await api("GET", `/mgmt/v1/spaces/${spaceID}`);
-  const targets = (space.preview_targets ?? []).filter((t) => t.name !== "demo");
+  // replace ANY existing target for this origin's preview route (regardless
+  // of its name — bootstrap and older seeds used different names; a stale
+  // duplicate would win the prefix tie-break with an outdated secret)
+  const targets = (space.preview_targets ?? []).filter(
+    (t) => !t.template.startsWith(`${origin}/api/preview`),
+  );
   targets.push({
     name: "demo",
     prefix: "",

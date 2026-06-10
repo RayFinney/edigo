@@ -26,8 +26,8 @@ async function login(page: Page, email = EMAIL, password = PASSWORD) {
 async function openHomeInEditor(page: Page) {
   await page.getByText("Demo", { exact: true }).first().click();
   await page.getByRole("link", { name: "Content", exact: true }).click();
+  // story clicks open the visual editor directly (editor-polish)
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("link", { name: "Visual editor" }).click();
   await expect(page.getByTestId("bridge-status")).toHaveText("preview connected", { timeout: 20_000 });
 }
 
@@ -48,12 +48,21 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   // live push: the iframe h1 updates as you type (150ms debounce)
   await expect(frame.locator("h1")).toHaveText(marker, { timeout: 5_000 });
 
-  // click-to-select: collapse the hero card, click the h1 inside the iframe,
-  // the card re-expands (select → uid path expansion)
+  // focus retention (editor-polish bug fix): the input survives the
+  // autosave cycle (1.5s debounce + refetch) with value AND focus intact
+  await page.waitForTimeout(2_500);
+  await expect(page.getByTestId("save-button")).toHaveText("Saved", { timeout: 10_000 });
+  await expect(headline).toBeFocused();
+  await expect(headline).toHaveValue(marker);
+
+  // field-level click-to-select (protocol v1.1): collapse the hero card,
+  // click the h1 (annotated headline field) inside the iframe — the card
+  // re-expands AND the headline input receives focus
   await page.getByText("hero", { exact: true }).first().click(); // collapse
   await expect(headline).not.toBeVisible();
   await frame.locator("h1").click();
   await expect(page.getByTestId("field-headline").locator("input")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("field-headline").locator("input")).toBeFocused({ timeout: 5_000 });
 
   // autosave then publish
   await expect(page.getByTestId("save-button")).toHaveText("Saved", { timeout: 10_000 });
