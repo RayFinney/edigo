@@ -1,4 +1,4 @@
-import { EdigoComponent, editable, type Blok, type BlokComponentProps, type ComponentMap } from "@edigo/sdk-react";
+import { EdigoComponent, editable, editableField, type Blok, type BlokComponentProps, type ComponentMap } from "@edigo/sdk-react";
 import { assetSrcSet } from "../lib/images";
 
 function str(value: unknown): string {
@@ -36,8 +36,8 @@ function Hero({ blok }: BlokComponentProps) {
       ) : null}
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-slate-950/25" />
       <div className="mx-auto max-w-6xl px-6 py-28 md:py-40">
-        <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white md:text-6xl">{str(blok.headline)}</h1>
-        <p className="mt-5 max-w-2xl text-lg text-slate-200 md:text-xl">{str(blok.tagline)}</p>
+        <h1 {...editableField("headline")} className="max-w-3xl text-4xl font-bold tracking-tight text-white md:text-6xl">{str(blok.headline)}</h1>
+        <p {...editableField("tagline")} className="mt-5 max-w-2xl text-lg text-slate-200 md:text-xl">{str(blok.tagline)}</p>
         {cta.label !== "" || secondary.label !== "" ? (
           <div className="mt-9 flex flex-wrap items-center gap-4">
             {cta.label !== "" ? (
@@ -68,7 +68,7 @@ function FeatureGrid({ blok, components }: BlokComponentProps) {
   return (
     <section className="mx-auto max-w-6xl px-6 py-20" {...editable(blok)}>
       {heading !== "" ? (
-        <h2 className="text-center text-3xl font-semibold tracking-tight text-slate-900">{heading}</h2>
+        <h2 {...editableField("heading")} className="text-center text-3xl font-semibold tracking-tight text-slate-900">{heading}</h2>
       ) : null}
       <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {renderBloks(bloks(blok.features), components)}
@@ -86,8 +86,8 @@ function Feature({ blok }: BlokComponentProps) {
           {icon}
         </div>
       ) : null}
-      <h3 className="mt-4 font-semibold text-slate-900">{str(blok.title)}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">{str(blok.body)}</p>
+      <h3 {...editableField("title")} className="mt-4 font-semibold text-slate-900">{str(blok.title)}</h3>
+      <p {...editableField("body")} className="mt-2 text-sm leading-relaxed text-slate-600">{str(blok.body)}</p>
     </div>
   );
 }
@@ -97,10 +97,10 @@ function Quote({ blok }: BlokComponentProps) {
   return (
     <section className="bg-slate-50" {...editable(blok)}>
       <figure className="mx-auto max-w-3xl px-6 py-20 text-center">
-        <blockquote className="text-2xl font-medium italic leading-snug text-slate-900 md:text-3xl">
+        <blockquote {...editableField("text")} className="text-2xl font-medium italic leading-snug text-slate-900 md:text-3xl">
           &ldquo;{str(blok.text)}&rdquo;
         </blockquote>
-        {attribution !== "" ? <figcaption className="mt-6 text-sm text-slate-500">— {attribution}</figcaption> : null}
+        {attribution !== "" ? <figcaption {...editableField("attribution")} className="mt-6 text-sm text-slate-500">— {attribution}</figcaption> : null}
       </figure>
     </section>
   );
@@ -111,8 +111,8 @@ function Cta({ blok }: BlokComponentProps) {
   return (
     <section className="bg-accent-600" {...editable(blok)}>
       <div className="mx-auto max-w-3xl px-6 py-20 text-center">
-        <h2 className="text-3xl font-semibold tracking-tight text-white">{str(blok.heading)}</h2>
-        <p className="mt-4 text-accent-50">{str(blok.body)}</p>
+        <h2 {...editableField("heading")} className="text-3xl font-semibold tracking-tight text-white">{str(blok.heading)}</h2>
+        <p {...editableField("body")} className="mt-4 text-accent-50">{str(blok.body)}</p>
         {label !== "" ? (
           <a
             href={str(blok.button_link) || "#"}
@@ -129,8 +129,8 @@ function Cta({ blok }: BlokComponentProps) {
 function TextSection({ blok }: BlokComponentProps) {
   return (
     <section className="mx-auto max-w-2xl px-6 py-12" {...editable(blok)}>
-      <h2 className="text-2xl font-semibold tracking-tight text-slate-900">{str(blok.heading)}</h2>
-      <p className="mt-4 leading-relaxed whitespace-pre-line text-slate-600">{str(blok.body)}</p>
+      <h2 {...editableField("heading")} className="text-2xl font-semibold tracking-tight text-slate-900">{str(blok.heading)}</h2>
+      <p {...editableField("body")} className="mt-4 leading-relaxed whitespace-pre-line text-slate-600">{str(blok.body)}</p>
     </section>
   );
 }
@@ -149,7 +149,7 @@ function ImageBlock({ blok }: BlokComponentProps) {
           className="w-full rounded-2xl"
         />
       ) : null}
-      {caption !== "" ? <figcaption className="mt-3 text-center text-sm text-slate-500">{caption}</figcaption> : null}
+      {caption !== "" ? <figcaption {...editableField("caption")} className="mt-3 text-center text-sm text-slate-500">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -169,8 +169,8 @@ function BlogPost({ blok, components }: BlokComponentProps) {
             className="aspect-video w-full rounded-2xl object-cover"
           />
         ) : null}
-        <h1 className="mt-10 text-3xl font-bold tracking-tight text-slate-900 md:text-5xl">{str(blok.title)}</h1>
-        {excerpt !== "" ? <p className="mt-4 text-lg text-slate-600">{excerpt}</p> : null}
+        <h1 {...editableField("title")} className="mt-10 text-3xl font-bold tracking-tight text-slate-900 md:text-5xl">{str(blok.title)}</h1>
+        {excerpt !== "" ? <p {...editableField("excerpt")} className="mt-4 text-lg text-slate-600">{excerpt}</p> : null}
       </div>
       <div className="pb-12">{renderBloks(bloks(blok.body), components)}</div>
     </article>
