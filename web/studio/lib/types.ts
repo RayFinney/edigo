@@ -45,6 +45,8 @@ export interface ContentType {
 
 export interface StoryNode {
   id: string;
+  uuid: string;
+  space_id: string;
   name: string;
   slug: string;
   full_slug: string;
@@ -52,10 +54,16 @@ export interface StoryNode {
   parent_id: string | null;
   content_type_id: string | null;
   position: number;
-  published_at: string | null;
-  content: Record<string, unknown> | null;
+  content?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+}
+
+export interface StoryList {
+  stories: StoryNode[];
+  total: number;
+  page: number;
+  per_page: number;
 }
 
 export interface Asset {
