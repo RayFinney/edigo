@@ -1,6 +1,38 @@
 # Management API
 
-Base: `/mgmt/v1`. Auth: `Authorization: Bearer <token>` — the root token, or a `management`-grade token scoped to the space in the path (mismatch → 403). Bodies are JSON (cap: `EDIGO_MAX_BODY_BYTES`) except the asset upload. Errors are `{"error": "...", "details": {field: message}?}` with 401/403/404/409/413/422/5xx semantics.
+Base: `/mgmt/v1`. Auth, one of:
+- `Authorization: Bearer <token>` — the root token, or a `management`-grade token of the space in the path (machine principals bypass RBAC);
+- the `edigo_session` cookie (user login) — RBAC applies per [users & roles](../users-and-roles.md), and mutating requests must carry `X-CSRF-Token`.
+
+Bodies are JSON (cap: `EDIGO_MAX_BODY_BYTES`) except the asset upload. Errors are `{"error": "...", "details": {field: message}?}` with 401/403/404/409/413/422/429/5xx semantics. Route guards: per-route RBAC actions listed in the enforcement matrix.
+
+## Authentication (sessions)
+
+| Method & path | Body | Notes |
+|---|---|---|
+| `POST /auth/login` | `{email, password}` | unauthenticated; `Content-Type: application/json` required; throttled (429); sets the session cookie, returns `{user, csrf_token}` |
+| `GET /auth/me` | — | user principal; returns user, memberships, csrf_token |
+| `PUT /auth/password` | `{current_password, new_password}` | cookie+CSRF; invalidates all other sessions |
+| `POST /auth/logout` | — | cookie+CSRF; deletes the session, clears the cookie |
+
+## Users (root or instance admin)
+
+| Method & path | Body |
+|---|---|
+| `POST /users` | `{email, name, password, is_admin}` |
+| `GET /users` · `GET /users/{userId}` | paginated list / single |
+| `PUT /users/{userId}` | `{email, name, is_admin, disabled}` — the only place `is_admin` is settable |
+| `PUT /users/{userId}/password` | `{password}` — kills all of the user's sessions |
+| `DELETE /users/{userId}` | hard delete; sessions + memberships cascade |
+
+## Roles & members (space.manage)
+
+| Method & path | Body |
+|---|---|
+| `POST /spaces/{id}/roles` | `{name, rules: [{actions[], path_prefix?, content_types?}]}` |
+| `GET /spaces/{id}/roles[/{roleId}]` · `PUT …/{roleId}` · `DELETE …/{roleId}` | delete → 409 while memberships use it |
+| `POST /spaces/{id}/members` | `{user_id, role_id}` — role must belong to this space |
+| `GET /spaces/{id}/members` · `DELETE …/{memberId}` | |
 
 ## Spaces (root token only for create/list)
 

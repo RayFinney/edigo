@@ -29,7 +29,7 @@ Hexagonal — a pure domain core, use cases behind ports, adapters at the edge. 
 | Content core (spaces, types, stories, i18n, versioning) | ✅ shipped |
 | Events + hooks extension architecture | ✅ shipped |
 | Assets + image optimization | ✅ shipped |
-| Users & roles | 🔜 roadmap run 3 |
+| Users & roles (sessions, RBAC, actor attribution) | ✅ shipped |
 | Webhooks + Node plugin runtime | 🔜 run 4 |
 | Visual editor, studio UI, SDKs | 🔜 runs 5–7 |
 
@@ -40,5 +40,6 @@ Hexagonal — a pure domain core, use cases behind ports, adapters at the edge. 
 - [Content model](content-model.md) — spaces, types, stories, publishing
 - [Internationalization](i18n.md) — field-level translation
 - [Assets](assets.md) — upload, folders, image optimization
+- [Users & roles](users-and-roles.md) — accounts, sessions/CSRF, RBAC cookbook
 - [Management API](api/management.md) / [Delivery API](api/delivery.md)
 - [Extending edigo](extending.md) — hooks and events

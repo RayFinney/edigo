@@ -12,6 +12,8 @@ All configuration is environment variables, validated at startup (fail-fast). ðŸ
 | `EDIGO_MAX_BODY_BYTES` | no | `5242880` (5 MiB) | Body cap on JSON write routes |
 | `EDIGO_MAX_ASSET_BYTES` | no | `104857600` (100 MiB) | Body cap on the asset upload route (the only route exempt from `EDIGO_MAX_BODY_BYTES`) |
 | `EDIGO_HOOK_REQUIRE_FIELD` | no | â€” | Enables the example publish hook (see [Extending](extending.md)) |
+| `EDIGO_SESSION_TTL_HOURS` | no | `168` (7 days) | User session lifetime |
+| `EDIGO_INSECURE_COOKIES` | no | `false` | **Dev only**: drops the Secure cookie flag for plain-HTTP development; startup logs a WARN when set |
 
 ## Object storage (required)
 
