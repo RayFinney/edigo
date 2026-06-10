@@ -38,11 +38,14 @@ type Story struct {
 // Version is an append-only snapshot of story content written on every save
 // and publish.
 type Version struct {
-	ID        string
-	StoryID   string
-	SpaceID   string
-	Action    string // "save" or "publish"
-	Content   map[string]any
+	ID      string
+	StoryID string
+	SpaceID string
+	Action  string // "save" or "publish"
+	Content map[string]any
+	// CreatedBy is the actor attribution ("root", "token:<id>",
+	// "user:<id>", "system") — id-strings only, never PII.
+	CreatedBy string
 	CreatedAt time.Time
 }
 

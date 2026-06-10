@@ -195,7 +195,7 @@ func (s *Service) Update(ctx context.Context, cmd UpdateCmd) (story.Story, error
 		if !st.IsFolder {
 			if err := s.versions.AppendVersion(ctx, story.Version{
 				ID: s.ids.NewID(), StoryID: st.ID, SpaceID: st.SpaceID,
-				Action: "save", Content: st.Content, CreatedAt: st.UpdatedAt,
+				Action: "save", Content: st.Content, CreatedBy: authz.PrincipalFrom(ctx).Actor(), CreatedAt: st.UpdatedAt,
 			}); err != nil {
 				return err
 			}

@@ -65,7 +65,7 @@ func (s *Service) Publish(ctx context.Context, spaceID, id string) (story.Story,
 		}
 		if err := s.versions.AppendVersion(ctx, story.Version{
 			ID: s.ids.NewID(), StoryID: st.ID, SpaceID: st.SpaceID,
-			Action: "publish", Content: st.Content, CreatedAt: now,
+			Action: "publish", Content: st.Content, CreatedBy: authz.PrincipalFrom(ctx).Actor(), CreatedAt: now,
 		}); err != nil {
 			return err
 		}

@@ -12,11 +12,12 @@ type versionDTO struct {
 	StoryID   string         `json:"story_id"`
 	Action    string         `json:"action"`
 	Content   map[string]any `json:"content,omitempty"`
+	CreatedBy string         `json:"created_by"`
 	CreatedAt time.Time      `json:"created_at"`
 }
 
 func toVersionDTO(v story.Version) versionDTO {
-	return versionDTO{ID: v.ID, StoryID: v.StoryID, Action: v.Action, Content: v.Content, CreatedAt: v.CreatedAt}
+	return versionDTO{ID: v.ID, StoryID: v.StoryID, Action: v.Action, Content: v.Content, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt}
 }
 
 // publishedStoryDTO adds publish metadata to the management story view.

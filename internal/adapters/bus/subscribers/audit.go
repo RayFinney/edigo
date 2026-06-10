@@ -15,6 +15,10 @@ var AllEventTypes = []string{
 	"contenttype.created", "contenttype.updated", "contenttype.deleted",
 	"story.created", "story.updated", "story.moved", "story.deleted",
 	"story.published", "story.unpublished",
+	"asset.uploaded", "asset.updated", "asset.deleted",
+	"user.created", "user.updated", "user.deleted",
+	"role.created", "role.updated", "role.deleted",
+	"membership.created", "membership.deleted",
 }
 
 // Audit logs one structured line per event — envelope metadata only, never
@@ -26,6 +30,7 @@ func Audit(log *slog.Logger) func(ctx context.Context, env event.Envelope) error
 			"event_type", env.Type,
 			"space_id", env.SpaceID,
 			"entity_id", env.EntityID,
+			"actor", env.Actor,
 			"occurred_at", env.OccurredAt,
 		)
 		return nil

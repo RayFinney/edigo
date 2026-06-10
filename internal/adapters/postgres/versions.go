@@ -39,9 +39,9 @@ func (r *StoryRepo) AppendVersion(ctx context.Context, v story.Version) error {
 		content = []byte(`{}`)
 	}
 	_, err = r.tm.DB(ctx).Exec(ctx, `
-		INSERT INTO story_versions (id, story_id, space_id, action, content, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
-		v.ID, v.StoryID, v.SpaceID, v.Action, content, v.CreatedAt)
+		INSERT INTO story_versions (id, story_id, space_id, action, content, created_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		v.ID, v.StoryID, v.SpaceID, v.Action, content, v.CreatedBy, v.CreatedAt)
 	return mapError(err)
 }
 
@@ -55,7 +55,7 @@ func (r *StoryRepo) ListVersions(ctx context.Context, spaceID, storyID string, p
 		return nil, 0, mapError(err)
 	}
 	rows, err := r.tm.DB(ctx).Query(ctx, `
-		SELECT id, story_id, space_id, action, created_at
+		SELECT id, story_id, space_id, action, created_by, created_at
 		FROM story_versions WHERE space_id = $1 AND story_id = $2
 		ORDER BY created_at DESC, id DESC
 		LIMIT $3 OFFSET $4`, spaceID, storyID, perPage, (page-1)*perPage)
@@ -66,7 +66,7 @@ func (r *StoryRepo) ListVersions(ctx context.Context, spaceID, storyID string, p
 	var out []story.Version
 	for rows.Next() {
 		var v story.Version
-		if err := rows.Scan(&v.ID, &v.StoryID, &v.SpaceID, &v.Action, &v.CreatedAt); err != nil {
+		if err := rows.Scan(&v.ID, &v.StoryID, &v.SpaceID, &v.Action, &v.CreatedBy, &v.CreatedAt); err != nil {
 			return nil, 0, mapError(err)
 		}
 		out = append(out, v)
@@ -78,10 +78,10 @@ func (r *StoryRepo) GetVersion(ctx context.Context, spaceID, storyID, versionID 
 	var v story.Version
 	var content []byte
 	err := r.tm.DB(ctx).QueryRow(ctx, `
-		SELECT id, story_id, space_id, action, content, created_at
+		SELECT id, story_id, space_id, action, content, created_by, created_at
 		FROM story_versions WHERE id = $1 AND space_id = $2 AND story_id = $3`,
 		versionID, spaceID, storyID).
-		Scan(&v.ID, &v.StoryID, &v.SpaceID, &v.Action, &content, &v.CreatedAt)
+		Scan(&v.ID, &v.StoryID, &v.SpaceID, &v.Action, &content, &v.CreatedBy, &v.CreatedAt)
 	if err != nil {
 		return story.Version{}, mapError(err)
 	}

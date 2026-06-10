@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sunzinet/edigo/internal/app"
+	"github.com/sunzinet/edigo/internal/app/authz"
 	"github.com/sunzinet/edigo/internal/domain/event"
 )
 
@@ -28,15 +29,18 @@ func NewOutbox(tm *TxManager, ids app.IDGenerator, clock app.Clock) *Outbox {
 
 func (o *Outbox) Append(ctx context.Context, events ...event.Event) error {
 	db := o.tm.DB(ctx)
+	// actor is server-derived from the request principal — never client
+	// input (U24); background work stamps "system".
+	actor := authz.PrincipalFrom(ctx).Actor()
 	for _, ev := range events {
 		payload, err := json.Marshal(ev)
 		if err != nil {
 			return fmt.Errorf("outbox: marshal %s: %w", ev.Type(), err)
 		}
 		if _, err := db.Exec(ctx, `
-			INSERT INTO outbox (id, event_type, space_id, entity_id, payload, occurred_at)
-			VALUES ($1, $2, $3, $4, $5, $6)`,
-			o.ids.NewID(), ev.Type(), ev.SpaceID(), ev.EntityID(), payload, o.clock.Now()); err != nil {
+			INSERT INTO outbox (id, event_type, space_id, entity_id, actor, payload, occurred_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			o.ids.NewID(), ev.Type(), ev.SpaceID(), ev.EntityID(), actor, payload, o.clock.Now()); err != nil {
 			return mapError(err)
 		}
 	}
@@ -47,7 +51,7 @@ func (o *Outbox) Append(ctx context.Context, events ...event.Event) error {
 // as envelopes; call within a transaction together with MarkPublished.
 func (o *Outbox) FetchUnpublished(ctx context.Context, limit int) ([]event.Envelope, error) {
 	rows, err := o.tm.DB(ctx).Query(ctx, `
-		SELECT id, event_type, space_id, entity_id, payload, occurred_at
+		SELECT id, event_type, space_id, entity_id, actor, payload, occurred_at
 		FROM outbox WHERE published_at IS NULL
 		ORDER BY occurred_at, id
 		LIMIT $1
@@ -59,7 +63,7 @@ func (o *Outbox) FetchUnpublished(ctx context.Context, limit int) ([]event.Envel
 	var out []event.Envelope
 	for rows.Next() {
 		var env event.Envelope
-		if err := rows.Scan(&env.ID, &env.Type, &env.SpaceID, &env.EntityID, &env.Payload, &env.OccurredAt); err != nil {
+		if err := rows.Scan(&env.ID, &env.Type, &env.SpaceID, &env.EntityID, &env.Actor, &env.Payload, &env.OccurredAt); err != nil {
 			return nil, mapError(err)
 		}
 		out = append(out, env)
