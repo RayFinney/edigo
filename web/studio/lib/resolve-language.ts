@@ -58,7 +58,9 @@ function resolveNode(
   for (const field of schema) {
     if (field.translatable === true && language !== defaultLanguage) {
       const translated = own(node, `${field.name}${I18N}${language}`);
-      if (translated !== undefined) out[field.name] = stripI18nDeep(translated, depth + 1);
+      // server parity: empty-string translations fall back to the default
+      // value rather than previewing as blank (run-7 QA backlog)
+      if (translated !== undefined && translated !== "") out[field.name] = stripI18nDeep(translated, depth + 1);
     }
     if (field.type === "bloks") {
       const value = own(node, field.name);

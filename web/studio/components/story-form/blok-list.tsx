@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MAX_BLOK_DEPTH } from "@/lib/schema";
+import { contentValue, MAX_BLOK_DEPTH } from "@/lib/schema";
 import type { ContentType, Field } from "@/lib/types";
 import { StoryForm } from "./story-form";
 
@@ -201,10 +201,10 @@ function BlokCard({
     // blok is intentionally not a dependency: selection identity drives this
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection?.uid, selection?.nonce]);
-  // first text-ish value as the card summary
+  // first text-ish value as the card summary (own-property reads, S14)
   const summary = type?.schema
     .filter((f) => f.type === "text" || f.type === "textarea")
-    .map((f) => blok[f.name])
+    .map((f) => contentValue(blok, f.name))
     .find((v): v is string => typeof v === "string" && v !== "");
 
   return (

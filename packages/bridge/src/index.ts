@@ -96,6 +96,14 @@ export function initBridge(options: BridgeOptions): Bridge | null {
     if (hoverTimer === null) hoverTimer = setTimeout(flushHover, HOVER_THROTTLE_MS);
   };
 
+  // Pointer leaving the document entirely clears the hover so the editor
+  // never keeps a stale highlight (run-5 QA backlog).
+  const onMouseLeave = (): void => {
+    pendingHover = null;
+    hoverQueued = true;
+    if (hoverTimer === null) hoverTimer = setTimeout(flushHover, HOVER_THROTTLE_MS);
+  };
+
   const onClick = (event: MouseEvent): void => {
     const uid = annotatedUid(event.target);
     if (uid !== null) post(createMessage("select", { uid }));
@@ -126,6 +134,7 @@ export function initBridge(options: BridgeOptions): Bridge | null {
   window.addEventListener("message", onMessage);
   document.addEventListener("click", onClick, true);
   document.addEventListener("mouseover", onMouseOver, true);
+  document.documentElement.addEventListener("mouseleave", onMouseLeave);
 
   post(ready());
 
@@ -137,6 +146,7 @@ export function initBridge(options: BridgeOptions): Bridge | null {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("mouseover", onMouseOver, true);
+      document.documentElement.removeEventListener("mouseleave", onMouseLeave);
       if (hoverTimer !== null) clearTimeout(hoverTimer);
       applyHighlight(null);
       style.remove();
