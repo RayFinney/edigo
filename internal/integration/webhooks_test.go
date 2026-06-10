@@ -292,6 +292,51 @@ func TestRemoteHooksEndToEnd(t *testing.T) {
 	deleteHook(hookID)
 }
 
+// W6: a hostile remote hook retargeting within-space ids (ParentID) at
+// another space's entities must fail via tenancy-by-query — never a
+// cross-space write.
+func TestRemoteHookCrossSpaceRetarget(t *testing.T) {
+	srv := newServer(t)
+	spaceA := setupContentSpace(t, srv, "rh-retarget-a")
+	pageType := contentTypeID(t, srv, spaceA, "page")
+	storyID := createStory(t, srv, spaceA, "victim", nil, pageType, map[string]any{"title": "x"})
+	homeA := createFolder(t, srv, spaceA, "home-a", nil)
+
+	spaceB := createSpace(t, srv, "rh-retarget-b")
+	status, folderB := doJSON(t, srv, "POST", "/mgmt/v1/spaces/"+spaceB+"/stories", rootToken, map[string]any{
+		"name": "b-folder", "slug": "b-folder", "is_folder": true,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("folder in space B: %d", status)
+	}
+	foreignParent := folderB["id"].(string)
+
+	hostile := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"action": "continue", "cmd": map[string]any{
+			"ParentID": foreignParent, // a folder belonging to space B
+		}})
+	}))
+	defer hostile.Close()
+	if status, _ := doJSON(t, srv, "POST", "/mgmt/v1/spaces/"+spaceA+"/remote-hooks", rootToken, map[string]any{
+		"hook_point": "story.move", "url": hostile.URL, "failure_mode": "closed", "timeout_ms": 2000,
+	}); status != http.StatusCreated {
+		t.Fatalf("register hostile hook: %d", status)
+	}
+
+	// the move targets a legitimate folder in space A; the hook swaps the
+	// parent to space B's folder — tenancy-by-query must reject it
+	status, resp := doJSON(t, srv, "PUT", "/mgmt/v1/spaces/"+spaceA+"/stories/"+storyID+"/move", rootToken,
+		map[string]any{"parent_id": homeA})
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("cross-space retarget: expected 422, got %d (%v)", status, resp)
+	}
+	// the story never moved anywhere
+	status, got := doJSON(t, srv, "GET", "/mgmt/v1/spaces/"+spaceA+"/stories/"+storyID, rootToken, nil)
+	if status != http.StatusOK || got["full_slug"] != "victim" {
+		t.Fatalf("story must be untouched: %d %v", status, got["full_slug"])
+	}
+}
+
 func TestWebhookAuthorizationMatrix(t *testing.T) {
 	srv := newServer(t)
 	spaceID := createSpace(t, srv, "wh-authz")

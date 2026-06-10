@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sunzinet/edigo/internal/app"
 	"github.com/sunzinet/edigo/internal/domain"
@@ -212,16 +213,21 @@ func (d *Dispatcher) call(ctx context.Context, h webhook.RemoteHook, payload []b
 	return out, nil
 }
 
-// sanitizeMessage bounds receiver-controlled veto text (W12).
+// sanitizeMessage bounds receiver-controlled veto text (W12); truncation
+// lands on a rune boundary.
 func sanitizeMessage(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if r < 32 {
+		if r < 32 || r == 0x7f {
 			return -1
 		}
 		return r
 	}, s)
 	if len(s) > maxVetoMessage {
-		s = s[:maxVetoMessage]
+		cut := maxVetoMessage
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
 	}
 	if strings.TrimSpace(s) == "" {
 		return "vetoed by extension"

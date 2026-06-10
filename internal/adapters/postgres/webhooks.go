@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
 	"github.com/sunzinet/edigo/internal/domain"
@@ -244,16 +245,21 @@ func (r *WebhookRepo) MarkFailed(ctx context.Context, id string, responseStatus 
 	return mapError(err)
 }
 
-// sanitizeError truncates to 1 KiB and strips control characters before
-// receiver-controlled bytes are persisted (W24).
+// sanitizeError truncates to 1 KiB (on a rune boundary) and strips control
+// characters before receiver-controlled bytes are persisted (W24).
 func sanitizeError(s string) string {
-	if len(s) > 1024 {
-		s = s[:1024]
-	}
-	return strings.Map(func(r rune) rune {
-		if r < 32 && r != ' ' {
+	s = strings.Map(func(r rune) rune {
+		if r < 32 || r == 0x7f {
 			return -1
 		}
 		return r
 	}, s)
+	if len(s) > 1024 {
+		cut := 1024
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
+	}
+	return s
 }
