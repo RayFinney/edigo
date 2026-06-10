@@ -19,12 +19,14 @@ const module = "github.com/sunzinet/edigo"
 var forbiddenStdlib = []string{"net/http", "database/sql"}
 
 func TestArchitectureBoundaries(t *testing.T) {
+	// golang.org/x/crypto is extended stdlib (argon2 for password hashing)
+	// — pure computation, no transport/persistence concern.
 	cases := []struct {
 		dir             string
 		allowedPrefixes []string
 	}{
-		{"domain", []string{module + "/internal/domain"}},
-		{"app", []string{module + "/internal/domain", module + "/internal/app"}},
+		{"domain", []string{module + "/internal/domain", "golang.org/x/crypto"}},
+		{"app", []string{module + "/internal/domain", module + "/internal/app", "golang.org/x/crypto"}},
 	}
 	for _, c := range cases {
 		err := filepath.WalkDir(c.dir, func(path string, d fs.DirEntry, err error) error {
