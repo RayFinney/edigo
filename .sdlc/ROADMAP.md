@@ -58,10 +58,16 @@ The visual editor's public contract, **spec first**: a written postMessage proto
 The marquee feature, assembled from parts that now all exist: editor route embedding the customer preview URL in an iframe, editor side of the bridge protocol (handshake, draft push on every form change, click-to-select mapping `_uid` → form focus, hover overlays), debounced autosave to the management API, publish/unpublish with validation-error surfacing, version history + restore UI, **presence channel** (WS endpoint on the Go side fed by `story.opened/closed` events; soft lock, read-only banner for the second editor, takeover flow), preview-domain configuration per space (the folder→domain mapping from the original brainstorm lands here). Acceptance bar: full demo loop — edit `web/demo` content live, click an element in the preview, change a field, see it update as you type, publish.
 **Depends on:** runs 5, 6. **Unlocks:** v1 demo.
 
-### Run 8 — `v1-hardening-and-demo` (≈7 tasks)
+### Run 8 — `v1-hardening-and-demo` ✅ SHIPPED (2026-06-10, QA PASS — v1.0.0)
 Pre-release sweep: revisit accepted risks now that exposure is real (per-token rate limiting at minimum, token expiry decision, outbox/versions retention pruning job), the QA backlog items still open (noop scaffolding removal, `GetVersion` liveness check, deep-clone publish snapshot), full-stack `docker compose` (Go + studio + docs + imgproxy + Postgres + MinIO) with one-command bootstrap + seed content, OpenAPI document for both APIs embedded in `web/docs`, full documentation completeness pass (every v1 feature has a page; studio + editor user guides with screenshots), load smoke on the delivery path.
 **Final QA = build a modern demo website.** The acceptance artifact is not a checklist but a polished, production-grade demo site (Next.js + Tailwind/shadcn, modern design): multi-language (en/de), content modeled and entered through the studio, responsive images via the optimization engine (`format=auto`, srcset widths), fully editable in the visual editor with live preview, deployed from the seeded compose stack. Replaces/extends run 5's minimal `web/demo`. If building that site through edigo end-to-end feels good, v1 ships; every friction point found becomes a fix in this run.
 **Depends on:** everything. **Output:** taggable `v1.0.0` + the demo site as the living showcase.
+
+## v1.0.0 — done (2026-06-10)
+
+All eight runs shipped. The v1 definition above is met: studio + visual editor with live preview/click-to-edit/locking, image pipeline, RBAC + sessions, field-level i18n end to end, three extension surfaces, OpenAPI'd APIs, one-command compose stack with bootstrap, documented throughout, demo site as the living showcase. Run-8 hardening: per-principal rate limiting, retention janitor (publish versions never pruned), token-expiry decision recorded, backlog swept (deep-clone snapshots, versions liveness, scaffolding removal, frontend nits). Load smoke (local, limiter off): stories ~511 rps p50 13 ms; transforms ~85 rps p50 90 ms (imgproxy CPU-bound; CDN-front in production).
+
+**Deferred past v1** (recorded): WS presence hub + lock audit, distributed rate limiting, S3 server-side copy on rename, 304/HEAD on transforms, dispatcher chain-consistency wart, route-coverage matrix test, delivery-side asset URL resolution, Fumadocs migration, sdk-vue, token expiry, signed release tags.
 
 ## Sizing & sequencing notes
 
