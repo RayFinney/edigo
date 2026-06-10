@@ -18,10 +18,13 @@ type Event interface {
 
 // Envelope is the wire format written to the outbox and delivered on the bus.
 type Envelope struct {
-	ID         string          `json:"id"`
-	Type       string          `json:"type"`
-	SpaceID    string          `json:"space_id"`
-	EntityID   string          `json:"entity_id"`
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	SpaceID  string `json:"space_id"`
+	EntityID string `json:"entity_id"`
+	// Actor is the acting principal: "root", "token:<id>", "user:<id>" or
+	// "system" — always server-derived, never client input (U24).
+	Actor      string          `json:"actor"`
 	OccurredAt time.Time       `json:"occurred_at"`
 	Payload    json.RawMessage `json:"payload"`
 }

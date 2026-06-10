@@ -28,4 +28,13 @@ const (
 	HookAssetFolderCreate = "assetfolder.create"
 	HookAssetFolderUpdate = "assetfolder.update"
 	HookAssetFolderDelete = "assetfolder.delete"
+
+	HookUserCreate       = "user.create"
+	HookUserUpdate       = "user.update"
+	HookUserDelete       = "user.delete"
+	HookRoleCreate       = "role.create"
+	HookRoleUpdate       = "role.update"
+	HookRoleDelete       = "role.delete"
+	HookMembershipCreate = "membership.create"
+	HookMembershipDelete = "membership.delete"
 )

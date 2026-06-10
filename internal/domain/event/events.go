@@ -166,3 +166,79 @@ type AssetDeleted struct {
 func (e AssetDeleted) Type() string     { return "asset.deleted" }
 func (e AssetDeleted) SpaceID() string  { return e.Space }
 func (e AssetDeleted) EntityID() string { return e.ID }
+
+// --- User / RBAC lifecycle ---
+// PII rule (U23): user events carry ids only — never emails or names.
+// User events have no space; SpaceID is empty.
+
+type UserCreated struct {
+	ID string `json:"user_id"`
+}
+
+func (e UserCreated) Type() string     { return "user.created" }
+func (e UserCreated) SpaceID() string  { return "" }
+func (e UserCreated) EntityID() string { return e.ID }
+
+type UserUpdated struct {
+	ID string `json:"user_id"`
+}
+
+func (e UserUpdated) Type() string     { return "user.updated" }
+func (e UserUpdated) SpaceID() string  { return "" }
+func (e UserUpdated) EntityID() string { return e.ID }
+
+type UserDeleted struct {
+	ID string `json:"user_id"`
+}
+
+func (e UserDeleted) Type() string     { return "user.deleted" }
+func (e UserDeleted) SpaceID() string  { return "" }
+func (e UserDeleted) EntityID() string { return e.ID }
+
+type RoleCreated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"role_id"`
+}
+
+func (e RoleCreated) Type() string     { return "role.created" }
+func (e RoleCreated) SpaceID() string  { return e.Space }
+func (e RoleCreated) EntityID() string { return e.ID }
+
+type RoleUpdated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"role_id"`
+}
+
+func (e RoleUpdated) Type() string     { return "role.updated" }
+func (e RoleUpdated) SpaceID() string  { return e.Space }
+func (e RoleUpdated) EntityID() string { return e.ID }
+
+type RoleDeleted struct {
+	Space string `json:"space_id"`
+	ID    string `json:"role_id"`
+}
+
+func (e RoleDeleted) Type() string     { return "role.deleted" }
+func (e RoleDeleted) SpaceID() string  { return e.Space }
+func (e RoleDeleted) EntityID() string { return e.ID }
+
+type MembershipCreated struct {
+	Space  string `json:"space_id"`
+	ID     string `json:"membership_id"`
+	UserID string `json:"user_id"`
+	RoleID string `json:"role_id"`
+}
+
+func (e MembershipCreated) Type() string     { return "membership.created" }
+func (e MembershipCreated) SpaceID() string  { return e.Space }
+func (e MembershipCreated) EntityID() string { return e.ID }
+
+type MembershipDeleted struct {
+	Space  string `json:"space_id"`
+	ID     string `json:"membership_id"`
+	UserID string `json:"user_id"`
+}
+
+func (e MembershipDeleted) Type() string     { return "membership.deleted" }
+func (e MembershipDeleted) SpaceID() string  { return e.Space }
+func (e MembershipDeleted) EntityID() string { return e.ID }
