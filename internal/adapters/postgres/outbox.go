@@ -37,10 +37,14 @@ func (o *Outbox) Append(ctx context.Context, events ...event.Event) error {
 		if err != nil {
 			return fmt.Errorf("outbox: marshal %s: %w", ev.Type(), err)
 		}
+		var spaceID any // user events are space-less; the column is nullable
+		if s := ev.SpaceID(); s != "" {
+			spaceID = s
+		}
 		if _, err := db.Exec(ctx, `
 			INSERT INTO outbox (id, event_type, space_id, entity_id, actor, payload, occurred_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			o.ids.NewID(), ev.Type(), ev.SpaceID(), ev.EntityID(), actor, payload, o.clock.Now()); err != nil {
+			o.ids.NewID(), ev.Type(), spaceID, ev.EntityID(), actor, payload, o.clock.Now()); err != nil {
 			return mapError(err)
 		}
 	}
@@ -63,8 +67,12 @@ func (o *Outbox) FetchUnpublished(ctx context.Context, limit int) ([]event.Envel
 	var out []event.Envelope
 	for rows.Next() {
 		var env event.Envelope
-		if err := rows.Scan(&env.ID, &env.Type, &env.SpaceID, &env.EntityID, &env.Actor, &env.Payload, &env.OccurredAt); err != nil {
+		var spaceID *string
+		if err := rows.Scan(&env.ID, &env.Type, &spaceID, &env.EntityID, &env.Actor, &env.Payload, &env.OccurredAt); err != nil {
 			return nil, mapError(err)
+		}
+		if spaceID != nil {
+			env.SpaceID = *spaceID
 		}
 		out = append(out, env)
 	}

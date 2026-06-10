@@ -1,0 +1,1 @@
+ALTER TABLE outbox ALTER COLUMN space_id SET NOT NULL;
