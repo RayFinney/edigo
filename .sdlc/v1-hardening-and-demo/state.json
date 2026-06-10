@@ -1,0 +1,12 @@
+{
+  "feature": "v1-hardening-and-demo",
+  "description": "Final v1 run: accepted-risk hardening (rate limiting, retention janitor, token-expiry decision), QA-backlog sweep (Go + frontend), OpenAPI for both APIs in web/docs, full-stack docker compose with one-command bootstrap+seed, demo website v2 (modern Tailwind design, en/de, responsive images, fully editable), docs completeness, load smoke, v1.0.0 tag",
+  "phase": "dev",
+  "created_at": "2026-06-10T00:00:00Z",
+  "updated_at": "2026-06-10T00:00:00Z",
+  "linear": { "team": null, "project_id": null, "issues": [] },
+  "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-rate-limiting.md", "tasks/02-retention-janitor.md", "tasks/03-go-backlog.md", "tasks/04-frontend-backlog.md", "tasks/05-openapi.md", "tasks/06-compose-bootstrap.md", "tasks/07-demo-v2-seed-v2.md", "tasks/08-loadsmoke-docs.md", "tasks/09-verify-release.md"] },
+  "security": { "status": "complete", "review_file": "security-review.md", "constraints": ["R1 bounded limiter registry + sweep", "R2 RemoteAddr only", "R4 fail-open limiter", "R5 publish versions never pruned", "R6 chunked deletes", "R7 0=off validation", "R9 bootstrap password env-or-print-once", "R10 .env.demo 0600 + gitignore", "R11 loopback infra ports", "R13 non-root images", "R15 root token pass-through only", "R16 no example secrets in openapi", "R21 load-smoke own-stack only"], "cleared": true },
+  "dev": { "status": "pending", "tasks_completed": [], "files_created": [], "files_modified": [], "blocked_on": null },
+  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+}
