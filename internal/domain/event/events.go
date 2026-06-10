@@ -3,6 +3,24 @@ package event
 // Payload rule (security): ids, slugs, language context only — never raw
 // tokens, never full story content. There is intentionally no token event.
 
+// SpaceScopedTypes is the webhook-deliverable catalog: every event that
+// belongs to a space. user.* is deliberately excluded (W16) — instance
+// events never leave through a space integration surface.
+var SpaceScopedTypes = []string{
+	"space.created", "space.updated", "space.deleted",
+	"contenttype.created", "contenttype.updated", "contenttype.deleted",
+	"story.created", "story.updated", "story.moved", "story.deleted",
+	"story.published", "story.unpublished",
+	"asset.uploaded", "asset.updated", "asset.deleted",
+	"role.created", "role.updated", "role.deleted",
+	"membership.created", "membership.deleted",
+	"webhook.created", "webhook.updated", "webhook.deleted",
+	"remotehook.created", "remotehook.updated", "remotehook.deleted",
+}
+
+// InstanceTypes are space-less events (audit-only; not webhook-deliverable).
+var InstanceTypes = []string{"user.created", "user.updated", "user.deleted"}
+
 // --- Space lifecycle ---
 
 type SpaceCreated struct {
@@ -242,3 +260,60 @@ type MembershipDeleted struct {
 func (e MembershipDeleted) Type() string     { return "membership.deleted" }
 func (e MembershipDeleted) SpaceID() string  { return e.Space }
 func (e MembershipDeleted) EntityID() string { return e.ID }
+
+// --- Webhook / remote-hook lifecycle ---
+// Payloads carry ids only — never URLs (may embed creds) or secrets (W13).
+
+type WebhookCreated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"webhook_id"`
+}
+
+func (e WebhookCreated) Type() string     { return "webhook.created" }
+func (e WebhookCreated) SpaceID() string  { return e.Space }
+func (e WebhookCreated) EntityID() string { return e.ID }
+
+type WebhookUpdated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"webhook_id"`
+}
+
+func (e WebhookUpdated) Type() string     { return "webhook.updated" }
+func (e WebhookUpdated) SpaceID() string  { return e.Space }
+func (e WebhookUpdated) EntityID() string { return e.ID }
+
+type WebhookDeleted struct {
+	Space string `json:"space_id"`
+	ID    string `json:"webhook_id"`
+}
+
+func (e WebhookDeleted) Type() string     { return "webhook.deleted" }
+func (e WebhookDeleted) SpaceID() string  { return e.Space }
+func (e WebhookDeleted) EntityID() string { return e.ID }
+
+type RemoteHookCreated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"remote_hook_id"`
+}
+
+func (e RemoteHookCreated) Type() string     { return "remotehook.created" }
+func (e RemoteHookCreated) SpaceID() string  { return e.Space }
+func (e RemoteHookCreated) EntityID() string { return e.ID }
+
+type RemoteHookUpdated struct {
+	Space string `json:"space_id"`
+	ID    string `json:"remote_hook_id"`
+}
+
+func (e RemoteHookUpdated) Type() string     { return "remotehook.updated" }
+func (e RemoteHookUpdated) SpaceID() string  { return e.Space }
+func (e RemoteHookUpdated) EntityID() string { return e.ID }
+
+type RemoteHookDeleted struct {
+	Space string `json:"space_id"`
+	ID    string `json:"remote_hook_id"`
+}
+
+func (e RemoteHookDeleted) Type() string     { return "remotehook.deleted" }
+func (e RemoteHookDeleted) SpaceID() string  { return e.Space }
+func (e RemoteHookDeleted) EntityID() string { return e.ID }

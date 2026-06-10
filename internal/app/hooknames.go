@@ -37,4 +37,11 @@ const (
 	HookRoleDelete       = "role.delete"
 	HookMembershipCreate = "membership.create"
 	HookMembershipDelete = "membership.delete"
+
+	HookWebhookCreate    = "webhook.create"
+	HookWebhookUpdate    = "webhook.update"
+	HookWebhookDelete    = "webhook.delete"
+	HookRemoteHookCreate = "remotehook.create"
+	HookRemoteHookUpdate = "remotehook.update"
+	HookRemoteHookDelete = "remotehook.delete"
 )

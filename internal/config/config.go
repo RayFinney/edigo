@@ -39,6 +39,11 @@ type Config struct {
 	// only; startup logs a WARN when set (U9).
 	InsecureCookies bool
 	SessionTTLHours int64
+
+	// Outbound webhook/remote-hook posture (W14): both default false and
+	// WARN at startup when enabled.
+	AllowHTTPWebhooks    bool // permit http:// targets (dev)
+	AllowPrivateWebhooks bool // permit loopback/private-range targets
 }
 
 func (c Config) ImgproxyEnabled() bool { return c.ImgproxyURL != "" }
@@ -48,21 +53,23 @@ func (c Config) ImgproxyEnabled() bool { return c.ImgproxyURL != "" }
 // S3SecretKey, ImgproxyKey/Salt) must never be logged.
 func Load() (Config, error) {
 	cfg := Config{
-		DatabaseURL:      os.Getenv("EDIGO_DATABASE_URL"),
-		RootToken:        os.Getenv("EDIGO_ROOT_TOKEN"),
-		HTTPAddr:         os.Getenv("EDIGO_HTTP_ADDR"),
-		MaxBodyBytes:     defaultMaxBodyBytes,
-		MaxAssetBytes:    defaultMaxAssetBytes,
-		HookRequireField: os.Getenv("EDIGO_HOOK_REQUIRE_FIELD"),
-		S3Endpoint:       os.Getenv("EDIGO_S3_ENDPOINT"),
-		S3AccessKey:      os.Getenv("EDIGO_S3_ACCESS_KEY"),
-		S3SecretKey:      os.Getenv("EDIGO_S3_SECRET_KEY"),
-		S3Bucket:         os.Getenv("EDIGO_S3_BUCKET"),
-		S3UseSSL:         os.Getenv("EDIGO_S3_USE_SSL") == "true",
-		ImgproxyURL:      os.Getenv("EDIGO_IMGPROXY_URL"),
-		ImgproxyKey:      os.Getenv("EDIGO_IMGPROXY_KEY"),
-		ImgproxySalt:     os.Getenv("EDIGO_IMGPROXY_SALT"),
-		InsecureCookies:  os.Getenv("EDIGO_INSECURE_COOKIES") == "true",
+		DatabaseURL:          os.Getenv("EDIGO_DATABASE_URL"),
+		RootToken:            os.Getenv("EDIGO_ROOT_TOKEN"),
+		HTTPAddr:             os.Getenv("EDIGO_HTTP_ADDR"),
+		MaxBodyBytes:         defaultMaxBodyBytes,
+		MaxAssetBytes:        defaultMaxAssetBytes,
+		HookRequireField:     os.Getenv("EDIGO_HOOK_REQUIRE_FIELD"),
+		S3Endpoint:           os.Getenv("EDIGO_S3_ENDPOINT"),
+		S3AccessKey:          os.Getenv("EDIGO_S3_ACCESS_KEY"),
+		S3SecretKey:          os.Getenv("EDIGO_S3_SECRET_KEY"),
+		S3Bucket:             os.Getenv("EDIGO_S3_BUCKET"),
+		S3UseSSL:             os.Getenv("EDIGO_S3_USE_SSL") == "true",
+		ImgproxyURL:          os.Getenv("EDIGO_IMGPROXY_URL"),
+		ImgproxyKey:          os.Getenv("EDIGO_IMGPROXY_KEY"),
+		ImgproxySalt:         os.Getenv("EDIGO_IMGPROXY_SALT"),
+		InsecureCookies:      os.Getenv("EDIGO_INSECURE_COOKIES") == "true",
+		AllowHTTPWebhooks:    os.Getenv("EDIGO_ALLOW_HTTP_WEBHOOKS") == "true",
+		AllowPrivateWebhooks: os.Getenv("EDIGO_ALLOW_PRIVATE_WEBHOOKS") == "true",
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("EDIGO_DATABASE_URL is required")
