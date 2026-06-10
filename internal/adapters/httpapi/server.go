@@ -11,9 +11,11 @@ import (
 	appassetdelivery "github.com/sunzinet/edigo/internal/app/assetdelivery"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
+	apprbac "github.com/sunzinet/edigo/internal/app/rbac"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
 	appstory "github.com/sunzinet/edigo/internal/app/story"
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
+	appuser "github.com/sunzinet/edigo/internal/app/user"
 )
 
 // Pinger is what the health endpoint needs from the database.
@@ -34,10 +36,15 @@ type Deps struct {
 	Delivery      *appdelivery.Service
 	Assets        *appasset.Service
 	AssetDelivery *appassetdelivery.Service
-	Sessions      SessionValidator
+	Sessions      SessionService
 	Roles         RoleResolver
-	NewRequestID  func() string
-	MaxBodyBytes  int64
+	Memberships   MembershipLister
+	Users         *appuser.Service
+	RBAC          *apprbac.Service
+	// InsecureCookies drops the Secure cookie flag (plain-HTTP dev only).
+	InsecureCookies bool
+	NewRequestID    func() string
+	MaxBodyBytes    int64
 	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
 	MaxAssetBytes int64
 }
@@ -108,7 +115,36 @@ func New(d Deps) http.Handler {
 	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", g.space(rbac.AssetsWrite, afh.update))
 	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}", g.space(rbac.AssetsWrite, afh.delete))
 
+	anh := &authnHandlers{sessions: d.Sessions, members: d.Memberships, passwords: d.Users, insecureCookies: d.InsecureCookies, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/auth/logout", anh.logout)
+	mgmt.HandleFunc("GET /mgmt/v1/auth/me", anh.me)
+	mgmt.HandleFunc("PUT /mgmt/v1/auth/password", anh.changePassword)
+
+	uh := &userHandlers{svc: d.Users, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/users", g.requireAdmin(uh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/users", g.requireAdmin(uh.list))
+	mgmt.HandleFunc("GET /mgmt/v1/users/{userId}", g.requireAdmin(uh.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/users/{userId}", g.requireAdmin(uh.update))
+	mgmt.HandleFunc("PUT /mgmt/v1/users/{userId}/password", g.requireAdmin(uh.setPassword))
+	mgmt.HandleFunc("DELETE /mgmt/v1/users/{userId}", g.requireAdmin(uh.delete))
+
+	rh := &roleHandlers{svc: d.RBAC, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/roles", g.space(rbac.SpaceManage, rh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/roles", g.space(rbac.SpaceManage, rh.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.delete))
+
+	mh := &memberHandlers{svc: d.RBAC, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/members", g.space(rbac.SpaceManage, mh.add))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/members", g.space(rbac.SpaceManage, mh.list))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/members/{memberId}", g.space(rbac.SpaceManage, mh.remove))
+
 	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Sessions, d.Log, csrfGuard(d.Log, mgmt)))
+
+	// Login: the only unauthenticated mgmt route, exact pattern (U12); it
+	// still passes the outer middleware chain (request-id, logging, body cap).
+	mux.HandleFunc("POST /mgmt/v1/auth/login", anh.login)
 
 	// Delivery API: read-only, space inferred from the token.
 	cdn := http.NewServeMux()

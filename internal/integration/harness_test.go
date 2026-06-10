@@ -130,7 +130,6 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	roleRepo := postgres.NewRoleRepo(tm)
 	memberRepo := postgres.NewMembershipRepo(tm)
 	rbacSvc := apprbac.NewService(roleRepo, memberRepo, userRepo.Exists, tm, clock, idGen, outbox, hookReg)
-	_, _ = userSvc, rbacSvc
 
 	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
 	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
@@ -162,11 +161,15 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	srv := httptest.NewServer(httpapi.New(httpapi.Deps{
 		Log: log, DB: pool, Auth: authSvc,
 		Spaces: spaceSvc, Tokens: tokenSvc, ContentTypes: ctSvc, Stories: storySvc, Delivery: deliverySvc,
-		Assets:        assetSvc,
-		AssetDelivery: assetDeliverySvc,
-		Sessions:      sessionSvc,
-		Roles:         memberRepo,
-		NewRequestID:  idGen.NewID, MaxBodyBytes: 5 << 20,
+		Assets:          assetSvc,
+		AssetDelivery:   assetDeliverySvc,
+		Sessions:        sessionSvc,
+		Roles:           memberRepo,
+		Memberships:     memberRepo,
+		Users:           userSvc,
+		RBAC:            rbacSvc,
+		InsecureCookies: true, // httptest serves plain HTTP
+		NewRequestID:    idGen.NewID, MaxBodyBytes: 5 << 20,
 		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap
 	}))
 	t.Cleanup(srv.Close)
