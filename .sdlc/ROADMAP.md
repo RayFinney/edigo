@@ -27,7 +27,8 @@ Out of v1 (recorded so nobody asks twice): collaborative multi-editor CRDT editi
 | Frontend SDK | `packages/bridge` (vanilla TS, framework-agnostic) + `packages/sdk-react` (React/Next.js helpers) |
 | Plugins | Signed **webhooks** (async) + **remote-hook protocol** (sync HTTP callback, mutate/veto, strict timeout) + official **Node plugin host** (`packages/plugin-host`) wrapping both with a TS API |
 | Editor concurrency | **Single-editor locking** via one WS presence channel (also carries publish notifications) |
-| Documentation | MDX content in `docs/` at repo root; rendered by `web/docs` (Next.js + shadcn-compatible docs framework — Fumadocs recommended, decide in run 5's PO). Every run from run 2 on ends with a documentation task writing/updating the `docs/` pages for what it shipped |
+| Documentation | Markdown content in `docs/` at repo root; rendered by `web/docs` (Next.js + react-markdown, hand-rolled — run-5 PO decision; Fumadocs migration deferred to run 8). Every run from run 2 on ends with a documentation task writing/updating the `docs/` pages for what it shipped |
+| Workspace tooling | pnpm workspaces, plain `pnpm -r` scripts (run-5 PO decision; no turborepo) |
 
 ## Runs
 
