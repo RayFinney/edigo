@@ -8,6 +8,7 @@ import {
   createEditorCore,
   createMessage,
   editable,
+  editableField,
   parseMessage,
   validateAllowedOrigins,
 } from "./protocol.js";
@@ -208,4 +209,32 @@ test("editable emits the data attribute only for valid uids", () => {
   assert.deepEqual(editable({}), {});
   assert.deepEqual(editable(null), {});
   assert.deepEqual(editable(undefined), {});
+});
+
+test("select accepts an optional valid field and rejects invalid ones (v1.1) [P1,P2]", () => {
+  const withField = msg({ type: "select", payload: { uid: "abc-1", field: "headline" } });
+  const res = parseMessage(withField, EDITOR, [EDITOR]);
+  assert.equal(res.ok, true);
+  if (res.ok) assert.equal(res.message.payload.field, "headline"); // payload preserved
+
+  // absent field stays valid (v1 behavior)
+  assert.equal(parseMessage(msg({ type: "select", payload: { uid: "abc-1" } }), EDITOR, [EDITOR]).ok, true);
+
+  // present-but-invalid rejects the whole message (strict)
+  for (const bad of ["Headline", "_x", "has space", "a".repeat(65), 7, null, "constructor;"]) {
+    const raw = msg({ type: "select", payload: { uid: "abc-1", field: bad } });
+    assert.deepEqual(parseMessage(raw, EDITOR, [EDITOR]), { ok: false, reason: "payload" }, JSON.stringify(bad));
+  }
+
+  // the editor core passes the field through
+  const core = createEditorCore(EDITOR)!;
+  assert.equal(core.handleInbound(withField, EDITOR)?.payload.field, "headline");
+});
+
+test("editableField emits the data attribute only for valid names", () => {
+  assert.deepEqual(editableField("headline"), { "data-edigo-field": "headline" });
+  assert.deepEqual(editableField("cta_label"), { "data-edigo-field": "cta_label" });
+  for (const bad of ["Headline", "_x", "1x", "has space", "a".repeat(65), ""]) {
+    assert.deepEqual(editableField(bad), {}, bad);
+  }
 });

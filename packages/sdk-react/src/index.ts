@@ -1,4 +1,4 @@
-export { editable } from "@edigo/bridge";
+export { editable, editableField } from "@edigo/bridge";
 export { EdigoComponent } from "./components.js";
 export type { Blok, BlokComponentProps, ComponentMap } from "./components.js";
 export { fetchStory, fetchStories } from "./fetch.js";

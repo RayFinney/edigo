@@ -19,6 +19,10 @@ export interface BridgeMessage<T extends MessageType = MessageType> {
 // stylesheet without passing this [B6].
 export const UID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
+// Field names (schema grammar) for the optional select.field key (v1.1) —
+// gated before any DOM/selector use on either side [P1].
+export const FIELD_RE = /^[a-z][a-z0-9_]{0,63}$/;
+
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
   const proto = Object.getPrototypeOf(v);
@@ -62,7 +66,12 @@ export function createMessage<T extends MessageType>(type: T, payload: Record<st
 // strings like "constructor" fall through to unknown-type [B5].
 const payloadValidators: Record<MessageType, (p: Record<string, unknown>) => boolean> = {
   ready: (p) => typeof p.url === "string" && typeof p.protocolVersion === "number",
-  select: (p) => typeof p.uid === "string" && UID_RE.test(p.uid),
+  // v1.1: optional field (absent = blok-level); present-but-invalid rejects
+  // the whole message (strict, P1)
+  select: (p) =>
+    typeof p.uid === "string" &&
+    UID_RE.test(p.uid) &&
+    (!Object.hasOwn(p, "field") || (typeof p.field === "string" && FIELD_RE.test(p.field))),
   hover: (p) => p.uid === null || (typeof p.uid === "string" && UID_RE.test(p.uid)),
   story: (p) => isPlainObject(p.story) && typeof p.language === "string",
   highlight: (p) => p.uid === null || (typeof p.uid === "string" && UID_RE.test(p.uid)),
@@ -176,4 +185,11 @@ export function editable(blok: { _uid?: unknown } | null | undefined): { "data-e
   const uid = blok?._uid;
   if (typeof uid !== "string" || !UID_RE.test(uid)) return {};
   return { "data-edigo-uid": uid };
+}
+
+// Field-level annotation (v1.1): spread onto the element rendering ONE
+// field's value; clicks on it select the owning blok AND focus that field.
+export function editableField(name: string): { "data-edigo-field": string } | Record<string, never> {
+  if (typeof name !== "string" || !FIELD_RE.test(name)) return {};
+  return { "data-edigo-field": name };
 }

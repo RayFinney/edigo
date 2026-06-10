@@ -38,9 +38,9 @@ Sent on init (per-origin, rule 4) and as the reply to `ping`.
 ```
 
 ### `select`
-The user clicked an annotated element. `uid` is the component's `_uid` (charset `[A-Za-z0-9-]`, the server's UUID format).
+The user clicked an annotated element. `uid` is the component's `_uid` (charset `[A-Za-z0-9-]`, the server's UUID format). Since v1.1 the payload MAY carry `field` — the schema field name (charset `^[a-z][a-z0-9_]{0,63}$`) of the clicked element when the consumer annotated it with `editableField(name)` (`data-edigo-field`); the field element must lie inside the selected component's root. A present-but-invalid `field` drops the message; an absent `field` means blok-level selection (v1 behavior).
 ```json
-{ "protocol": "edigo-bridge", "version": 1, "type": "select", "payload": { "uid": "0197a3a3-…" } }
+{ "protocol": "edigo-bridge", "version": 1, "type": "select", "payload": { "uid": "0197a3a3-…", "field": "headline" } }
 ```
 
 ### `hover`
@@ -87,4 +87,5 @@ Components render `data-edigo-uid="<_uid>"` on their root element (the `editable
 
 ## Changelog
 
+- **v1.1** (2026-06-10) — ADDITIVE: optional `select.field` (schema field name) for field-level click-to-edit; `editableField(name)` annotation helper. The envelope `version` stays `1` — v1 receivers tolerate the extra key per the unknown-key rule and treat such selects as blok-level.
 - **v1** (2026-06-10) — initial protocol: ready/select/hover (frame→editor), story/highlight/ping (editor→frame); origin rules 1–5; token boundary.

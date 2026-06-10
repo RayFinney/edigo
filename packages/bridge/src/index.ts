@@ -2,12 +2,13 @@
 // checks, sticky binding, payload validation) live in ./protocol.js; this
 // layer only wires window/document events to the core.
 
-import { createBridgeCore, createMessage, UID_RE, VERSION, type BridgeMessage } from "./protocol.js";
+import { createBridgeCore, createMessage, FIELD_RE, UID_RE, VERSION, type BridgeMessage } from "./protocol.js";
 
 export {
   PROTOCOL,
   VERSION,
   UID_RE,
+  FIELD_RE,
   createMessage,
   parseMessage,
   validateAllowedOrigins,
@@ -16,6 +17,7 @@ export {
   createBridgeCore,
   createEditorCore,
   editable,
+  editableField,
 } from "./protocol.js";
 export type { BridgeMessage, BridgeCore, EditorCore, MessageType, ParseResult, ParseFailure } from "./protocol.js";
 
@@ -29,8 +31,13 @@ export interface Bridge {
 }
 
 const HIGHLIGHT_CLASS = "edigo-highlight";
-// Static stylesheet text — uid values never become stylesheet content [B6].
-const HIGHLIGHT_STYLE = `.${HIGHLIGHT_CLASS}{outline:2px solid #2563eb;outline-offset:2px;}`;
+const HOVER_CLASS = "edigo-hover";
+// Static stylesheet text — uid/field values never become stylesheet
+// content [B6, P4]. edigo-highlight = editor-driven; edigo-hover = the
+// local pointer affordance on component roots (never field elements).
+const HIGHLIGHT_STYLE =
+  `.${HIGHLIGHT_CLASS}{outline:2px solid #2563eb;outline-offset:2px;}` +
+  `.${HOVER_CLASS}{outline:1.5px dashed #2563eb99;outline-offset:2px;cursor:pointer;}`;
 const HOVER_THROTTLE_MS = 100;
 
 function applyHighlight(uid: string | null): void {
@@ -45,10 +52,25 @@ function applyHighlight(uid: string | null): void {
 }
 
 function annotatedUid(target: EventTarget | null): string | null {
+  return annotatedComponent(target)?.uid ?? null;
+}
+
+function annotatedComponent(target: EventTarget | null): { el: Element; uid: string } | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest("[data-edigo-uid]");
   const uid = el?.getAttribute("data-edigo-uid") ?? null;
-  return uid !== null && UID_RE.test(uid) ? uid : null;
+  return el !== null && el !== undefined && uid !== null && UID_RE.test(uid) ? { el, uid } : null;
+}
+
+// v1.1: the clicked field, if the consumer annotated one (editableField)
+// AND it belongs to the selected component (the field element must live
+// inside the component root — outer-component fields never leak in).
+function annotatedField(target: EventTarget | null, componentEl: Element): string | null {
+  if (!(target instanceof Element)) return null;
+  const el = target.closest("[data-edigo-field]");
+  if (el === null || !componentEl.contains(el)) return null;
+  const name = el.getAttribute("data-edigo-field");
+  return name !== null && FIELD_RE.test(name) ? name : null;
 }
 
 // Activates the frame side of the bridge. Returns null (with a console.warn)
@@ -91,7 +113,9 @@ export function initBridge(options: BridgeOptions): Bridge | null {
   };
 
   const onMouseOver = (event: MouseEvent): void => {
-    pendingHover = annotatedUid(event.target);
+    const component = annotatedComponent(event.target);
+    setHoverEl(component?.el ?? null);
+    pendingHover = component?.uid ?? null;
     hoverQueued = true;
     if (hoverTimer === null) hoverTimer = setTimeout(flushHover, HOVER_THROTTLE_MS);
   };
@@ -99,14 +123,28 @@ export function initBridge(options: BridgeOptions): Bridge | null {
   // Pointer leaving the document entirely clears the hover so the editor
   // never keeps a stale highlight (run-5 QA backlog).
   const onMouseLeave = (): void => {
+    setHoverEl(null);
     pendingHover = null;
     hoverQueued = true;
     if (hoverTimer === null) hoverTimer = setTimeout(flushHover, HOVER_THROTTLE_MS);
   };
 
   const onClick = (event: MouseEvent): void => {
-    const uid = annotatedUid(event.target);
-    if (uid !== null) post(createMessage("select", { uid }));
+    const component = annotatedComponent(event.target);
+    if (component === null) return;
+    const field = annotatedField(event.target, component.el);
+    post(createMessage("select", field !== null ? { uid: component.uid, field } : { uid: component.uid }));
+  };
+
+  // Local hover affordance: dashed outline on the component root under the
+  // pointer — components only, never field elements (P4). Pure frame-local
+  // UI; no protocol traffic.
+  let hoverEl: Element | null = null;
+  const setHoverEl = (el: Element | null): void => {
+    if (el === hoverEl) return;
+    hoverEl?.classList.remove(HOVER_CLASS);
+    hoverEl = el;
+    hoverEl?.classList.add(HOVER_CLASS);
   };
 
   const onMessage = (event: MessageEvent): void => {
@@ -148,6 +186,7 @@ export function initBridge(options: BridgeOptions): Bridge | null {
       document.removeEventListener("mouseover", onMouseOver, true);
       document.documentElement.removeEventListener("mouseleave", onMouseLeave);
       if (hoverTimer !== null) clearTimeout(hoverTimer);
+      setHoverEl(null);
       applyHighlight(null);
       style.remove();
     },
