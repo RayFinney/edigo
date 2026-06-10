@@ -32,6 +32,8 @@ go test ./...   # unit + architecture guard; DB/S3/imgproxy tests skip without e
 
 Go lives at the repo root; JavaScript packages (`packages/*`) and apps (`web/*`) are pnpm workspaces — `pnpm install`, then `pnpm -r build` / `pnpm -r test`. CI runs both toolchains (`.github/workflows/ci.yml`).
 
+Apps: `web/demo` (example site, :3000) · `web/docs` (documentation, :3001) · `web/studio` (management UI, :3002 — see [docs/studio.md](docs/studio.md)).
+
 ## Security posture
 
 - **Deploy behind TLS**; the binary serves plain HTTP.
