@@ -14,9 +14,10 @@ export {
   isValidOriginEntry,
   isSupportedVersion,
   createBridgeCore,
+  createEditorCore,
   editable,
 } from "./protocol.js";
-export type { BridgeMessage, BridgeCore, MessageType, ParseResult, ParseFailure } from "./protocol.js";
+export type { BridgeMessage, BridgeCore, EditorCore, MessageType, ParseResult, ParseFailure } from "./protocol.js";
 
 export interface BridgeOptions {
   allowedOrigins: string[];

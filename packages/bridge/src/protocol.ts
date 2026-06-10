@@ -120,6 +120,56 @@ export function createBridgeCore(allowedOrigins: unknown): BridgeCore | null {
   };
 }
 
+// Per-direction type sets (V17): the editor accepts frame→editor types only
+// and emits editor→frame types only.
+const FRAME_TO_EDITOR = new Set<MessageType>(["ready", "select", "hover"]);
+
+export interface EditorCore {
+  readonly frameOrigin: string;
+  readonly readyReceived: boolean;
+  // Returns the validated frame→editor message, or null (drop). Callers must
+  // additionally check event.source === iframe.contentWindow (V7).
+  handleInbound(raw: unknown, origin: string): BridgeMessage | null;
+  makeStory(story: Record<string, unknown>, language: string): BridgeMessage<"story">;
+  makeHighlight(uid: string | null): BridgeMessage<"highlight"> | null;
+  makePing(): BridgeMessage<"ping">;
+}
+
+// Editor side of the protocol, pinned to exactly ONE frame origin — the
+// origin of the resolved preview URL. Messages from anywhere else drop, and
+// every outbound message must be posted with frameOrigin as targetOrigin,
+// never "*" (V5, V7, V16).
+export function createEditorCore(frameOrigin: unknown): EditorCore | null {
+  if (!isValidOriginEntry(frameOrigin)) return null;
+  const origin = frameOrigin;
+  let readyReceived = false;
+  return {
+    get frameOrigin() {
+      return origin;
+    },
+    get readyReceived() {
+      return readyReceived;
+    },
+    handleInbound(raw, from) {
+      if (from !== origin) return null;
+      const res = parseMessage(raw, from, [origin]);
+      if (!res.ok || !FRAME_TO_EDITOR.has(res.message.type)) return null;
+      if (res.message.type === "ready") readyReceived = true;
+      return res.message;
+    },
+    makeStory(story, language) {
+      return createMessage("story", { story, language });
+    },
+    makeHighlight(uid) {
+      if (uid !== null && !UID_RE.test(uid)) return null;
+      return createMessage("highlight", { uid });
+    },
+    makePing() {
+      return createMessage("ping", {});
+    },
+  };
+}
+
 // DOM annotation helper: spread onto a component's root element. Returns {}
 // for anything that isn't a valid uid, so bad data can't reach the DOM.
 export function editable(blok: { _uid?: unknown } | null | undefined): { "data-edigo-uid": string } | Record<string, never> {

@@ -5,6 +5,7 @@ import {
   PROTOCOL,
   VERSION,
   createBridgeCore,
+  createEditorCore,
   createMessage,
   editable,
   parseMessage,
@@ -149,6 +150,56 @@ test("core drops non-allowlisted origins and never binds them", () => {
   const core = createBridgeCore(ALLOW)!;
   assert.equal(core.handleInbound(msg(), "https://evil.example.com"), null);
   assert.equal(core.editorOrigin, null);
+});
+
+test("createEditorCore refuses invalid frame origins [V5]", () => {
+  for (const bad of ["*", "null", "https://a.example.com/path", "a.example.com", "", 42, undefined]) {
+    assert.equal(createEditorCore(bad as never), null, JSON.stringify(bad));
+  }
+});
+
+test("editor core pins inbound to the frame origin and tracks ready [V7,V16]", () => {
+  const core = createEditorCore(EDITOR)!;
+  assert.equal(core.frameOrigin, EDITOR);
+  assert.equal(core.readyReceived, false);
+
+  const ready = msg({ type: "ready", payload: { url: "https://site.example.com/", protocolVersion: 1 } });
+  // wrong origin drops, even with a valid message
+  assert.equal(core.handleInbound(ready, OTHER), null);
+  assert.equal(core.readyReceived, false);
+  // pinned origin accepts
+  assert.equal(core.handleInbound(ready, EDITOR)?.type, "ready");
+  assert.equal(core.readyReceived, true);
+  // select/hover accepted with valid payloads
+  assert.equal(core.handleInbound(msg({ type: "select", payload: { uid: "abc-1" } }), EDITOR)?.type, "select");
+  assert.equal(core.handleInbound(msg({ type: "hover", payload: { uid: null } }), EDITOR)?.type, "hover");
+  // malformed payload and newer version drop, never throw
+  assert.equal(core.handleInbound(msg({ type: "select", payload: { uid: "bad uid" } }), EDITOR), null);
+  assert.equal(core.handleInbound(msg({ version: 2 }), EDITOR), null);
+  assert.equal(core.handleInbound("garbage", EDITOR), null);
+});
+
+test("editor core enforces direction separation [V17]", () => {
+  const core = createEditorCore(EDITOR)!;
+  // editor→frame types arriving INBOUND are dropped even when well-formed
+  for (const raw of [
+    msg({ type: "story", payload: { story: { a: 1 }, language: "en" } }),
+    msg({ type: "highlight", payload: { uid: null } }),
+    msg({ type: "ping", payload: {} }),
+  ]) {
+    assert.equal(core.handleInbound(raw, EDITOR), null, JSON.stringify(raw));
+  }
+});
+
+test("editor core outbound builders emit valid editor→frame envelopes", () => {
+  const core = createEditorCore(EDITOR)!;
+  const story = core.makeStory({ uuid: "u", content: {} }, "de");
+  assert.equal(story.type, "story");
+  assert.equal(parseMessage(story, EDITOR, [EDITOR]).ok, true);
+  assert.equal(core.makeHighlight("abc-1")?.type, "highlight");
+  assert.equal(core.makeHighlight(null)?.type, "highlight");
+  assert.equal(core.makeHighlight('a"]{}'), null); // invalid uid never leaves [B6]
+  assert.equal(core.makePing().type, "ping");
 });
 
 test("editable emits the data attribute only for valid uids", () => {
