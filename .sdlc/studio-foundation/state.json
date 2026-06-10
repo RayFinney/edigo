@@ -1,0 +1,12 @@
+{
+  "feature": "studio-foundation",
+  "description": "web/studio management UI: login/session, space switcher, content-type builder, content tree browser, schema-driven story form (form generator v0 with bloks dnd + i18n), asset library, settings screens (tokens/webhooks/remote-hooks/roles/members) + Go change: user-scoped space listing",
+  "phase": "dev",
+  "created_at": "2026-06-10T00:00:00Z",
+  "updated_at": "2026-06-10T00:00:00Z",
+  "linear": { "team": null, "project_id": null, "issues": [] },
+  "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-spaces-for-users.md", "tasks/02-studio-scaffold.md", "tasks/03-shell-switcher.md", "tasks/04-content-type-builder.md", "tasks/05-content-tree.md", "tasks/06-story-form.md", "tasks/07-asset-library.md", "tasks/08-settings.md", "tasks/09-docs-verify.md"] },
+  "security": { "status": "complete", "review_file": "security-review.md", "constraints": ["S3 EDIGO_BASE_URL server-only + bundle grep", "S18 ListForUser INNER JOIN + member/admin/token/root integration test", "S14 shallow immutable form state, no deep-merge, Object.hasOwn reads", "S11/S12 CSRF memory-only, header-only, /auth/me reload recovery", "S9 two literal rewrite patterns", "S23 never retry 4xx, single 401 redirect", "S29 reserved field names (constructor/prototype) server rejection + test", "S30 schema length cap 100", "S25 blok depth guard >=16, lazy tree", "S17 plain <img> previews only", "S16 webhook URL http(s) client check", "S22 GET /users admin-only with 403 fallback", "S11 show-once secrets imperative + state-cleared", "S27 UI degrades on 403, server authoritative"], "cleared": true },
+  "dev": { "status": "pending", "tasks_completed": [], "files_created": [], "files_modified": [], "blocked_on": null },
+  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+}
