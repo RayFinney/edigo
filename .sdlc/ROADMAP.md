@@ -37,7 +37,7 @@ Asset pillar: blob storage port (S3-compatible; MinIO in compose), upload via pr
 Final task: bootstrap `docs/` (MDX) with the run-1 backlog — getting started, configuration, content model, management + delivery API references, i18n, hooks/events — plus the new asset docs. Plain markdown until run 5 gives it an app.
 **Depends on:** nothing new. **Unlocks:** editor asset library (run 6).
 
-### Run 3 — `users-rbac` (≈8 tasks)
+### Run 3 — `users-rbac` ✅ SHIPPED (2026-06-10, QA PASS, closes accepted-risk T22)
 Replaces "static tokens only" for humans: user accounts (argon2id), session auth (HttpOnly cookies + CSRF) for the studio, roles with permissions scoped by folder subtree and content type ("editors write under /blog, only Article"), space membership, **actor attribution** stamped into `story_versions`, event envelopes, and audit logs (closes accepted-risk T22). API tokens remain for machine/delivery access, now creatable per-user-permission. Auth port from run 1 makes this a swap-in; the security phase of this run is the heavyweight one.
 **Depends on:** nothing new. **Unlocks:** studio login (run 6), meaningful locking identity (run 7).
 
@@ -68,4 +68,4 @@ Pre-release sweep: revisit accepted risks now that exposure is real (per-token r
 - Runs 2 and 3 are independent of each other and could be reordered; everything else is chained.
 - Each run's PO phase re-validates this scope against what the previous runs actually produced — this file is direction, not contract. Update it at the end of every run.
 - Per-task git commits throughout (established practice as of run 2).
-- Carried backlog (from run-2 QA): S3 server-side copy for asset renames; HEAD-on-transform efficiency + If-None-Match/304 handling. From run 1: noop scaffolding removal, GetVersion liveness check, deep-clone publish snapshot, example-hook emptiness check. Fold into run 8 or earlier touchpoints.
+- Carried backlog (from run-2 QA): S3 server-side copy for asset renames; HEAD-on-transform efficiency + If-None-Match/304 handling. From run 1: noop scaffolding removal, GetVersion liveness check, deep-clone publish snapshot, example-hook emptiness check. From run-3 QA: literal route-coverage matrix test; **run-6 PO decision: admin space discovery** (admins bypass RBAC but can't list spaces — root-only today). Fold into run 8 or earlier touchpoints.
