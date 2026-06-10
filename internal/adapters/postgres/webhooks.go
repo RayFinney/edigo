@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/webhook"
 )
@@ -186,14 +187,7 @@ func (r *WebhookRepo) Redeliver(ctx context.Context, spaceID, deliveryID string,
 // ClaimDue claims due pending rows plus stuck inflight rows (reclaim window
 // must exceed worst-case batch wall time, W9) and returns them with their
 // subscription's current url/secret/disabled state (send-time reads, W13).
-type ClaimedDelivery struct {
-	Delivery webhook.Delivery
-	URL      string
-	Secret   string
-	Disabled bool
-}
-
-func (r *WebhookRepo) ClaimDue(ctx context.Context, limit int, now time.Time, reclaimAfter time.Duration) ([]ClaimedDelivery, error) {
+func (r *WebhookRepo) ClaimDue(ctx context.Context, limit int, now time.Time, reclaimAfter time.Duration) ([]appwebhook.ClaimedDelivery, error) {
 	rows, err := r.tm.DB(ctx).Query(ctx, `
 		WITH claimed AS (
 			SELECT id FROM webhook_deliveries
@@ -213,9 +207,9 @@ func (r *WebhookRepo) ClaimDue(ctx context.Context, limit int, now time.Time, re
 		return nil, mapError(err)
 	}
 	defer rows.Close()
-	var out []ClaimedDelivery
+	var out []appwebhook.ClaimedDelivery
 	for rows.Next() {
-		var c ClaimedDelivery
+		var c appwebhook.ClaimedDelivery
 		d := &c.Delivery
 		if err := rows.Scan(&d.ID, &d.SubscriptionID, &d.EventID, &d.EventType, &d.Payload, &d.Status,
 			&d.Attempts, &d.NextAttemptAt, &d.LastError, &d.ResponseStatus, &d.CreatedAt, &d.UpdatedAt,

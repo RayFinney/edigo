@@ -32,6 +32,7 @@ import (
 	"github.com/sunzinet/edigo/internal/adapters/postgres"
 	"github.com/sunzinet/edigo/internal/adapters/s3"
 	"github.com/sunzinet/edigo/internal/adapters/system"
+	"github.com/sunzinet/edigo/internal/adapters/webhookworker"
 	"github.com/sunzinet/edigo/internal/app"
 	appasset "github.com/sunzinet/edigo/internal/app/asset"
 	appassetdelivery "github.com/sunzinet/edigo/internal/app/assetdelivery"
@@ -45,6 +46,7 @@ import (
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
 	appuser "github.com/sunzinet/edigo/internal/app/user"
 	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
+	"github.com/sunzinet/edigo/internal/domain/event"
 )
 
 const rootToken = "integration-root-token-0123456789abcdef"
@@ -139,6 +141,17 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	remoteHookRepo := postgres.NewRemoteHookRepo(tm)
 	// allowHTTP=true: integration receivers are local httptest servers
 	webhookSvc := appwebhook.NewService(webhookRepo, webhookRepo, remoteHookRepo, tm, clock, idGen, outbox, hookReg, rand.Reader, true)
+	enqueue := appwebhook.NewEnqueueSubscriber(webhookRepo, webhookRepo, idGen, clock)
+	for _, eventType := range event.SpaceScopedTypes {
+		if err := eventBus.Subscribe(eventType, enqueue); err != nil {
+			t.Fatalf("subscribe enqueue: %v", err)
+		}
+	}
+	// allowPrivate=true so httptest (loopback) receivers are reachable —
+	// the default-deny guard itself is covered by dedicated tests.
+	guarded := webhookworker.GuardedClient(true, 5*time.Second)
+	sender := webhookworker.NewHTTPSender(guarded, true)
+	go appwebhook.NewWorker(webhookRepo, sender, clock, slogWorker{log}, 100*time.Millisecond).Run(fwdCtx)
 
 	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
 	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
@@ -226,6 +239,12 @@ func (b *memBlob) Delete(_ context.Context, key string) error {
 type slogWarn struct{ l *slog.Logger }
 
 func (s slogWarn) Warn(msg string, args ...any) { s.l.Warn(msg, args...) }
+
+// slogWorker adapts *slog.Logger to the webhook worker's logger port.
+type slogWorker struct{ l *slog.Logger }
+
+func (s slogWorker) Warn(msg string, args ...any)  { s.l.Warn(msg, args...) }
+func (s slogWorker) Error(msg string, args ...any) { s.l.Error(msg, args...) }
 
 // doJSON sends a request and decodes the JSON response (nil for 204/empty).
 func doJSON(t *testing.T, srv *httptest.Server, method, path, bearer string, body any) (int, map[string]any) {
