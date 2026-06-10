@@ -168,6 +168,11 @@ func New(d Deps) http.Handler {
 
 	// One limiter, disjoint key prefixes (token:/user:/root/ip:) [R1,R2].
 	limiter := newRateLimiter(d.RateLimitRPS, d.RateLimitBurst)
+	if limiter != nil {
+		d.Log.Info("rate limiter enabled", "rps", d.RateLimitRPS, "burst", d.RateLimitBurst)
+	} else {
+		d.Log.Warn("rate limiter disabled (EDIGO_RATE_LIMIT_RPS=0)")
+	}
 	ipKey := func(r *http.Request) string { return "ip:" + remoteHostOf(r) }
 
 	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Sessions, d.Log, rateLimit(limiter, principalKey, csrfGuard(d.Log, mgmt))))

@@ -40,6 +40,9 @@ services:
     build:
       context: .
       dockerfile: web/studio/Dockerfile
+      args:
+        # baked at build time: next.config rewrites resolve at `next build`
+        EDIGO_BASE_URL: http://cms:8080
     environment:
       EDIGO_BASE_URL: http://cms:8080
     ports:
