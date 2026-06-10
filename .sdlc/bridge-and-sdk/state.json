@@ -1,12 +1,38 @@
 {
   "feature": "bridge-and-sdk",
   "description": "Visual-editor public contract: versioned postMessage bridge protocol spec, packages/bridge (vanilla TS), packages/sdk-react (components + Next.js draft helpers), web/demo seeded site, web/docs app, pnpm monorepo plumbing + CI",
-  "phase": "dev",
+  "phase": "complete",
+  "completed_at": "2026-06-10",
   "created_at": "2026-06-10T00:00:00Z",
   "updated_at": "2026-06-10T00:00:00Z",
   "linear": { "team": null, "project_id": null, "issues": [] },
   "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-protocol-spec.md", "tasks/02-monorepo.md", "tasks/03-bridge.md", "tasks/04-sdk-react.md", "tasks/05-demo.md", "tasks/06-docs-app.md", "tasks/07-verify-docs.md"] },
   "security": { "status": "complete", "review_file": "security-review.md", "constraints": ["B1 pre-handshake ready per-allowlist-entry, never *", "B2 source===parent + sticky editorOrigin", "B3 allowlist entry validation (exact origins, no *, no null)", "B4/B21 payload schemas, drop-dont-throw", "B5 replace-not-merge story state, Object.hasOwn dispatch", "B6 static highlight class, uid regex + CSS.escape", "B7 docs slug allowlist-by-enumeration", "B8 preview fail-closed <16-char secret, timingSafeEqual over digests", "B9 same-origin redirect, strip secret", "B11 tokens server-only, props {story, allowedOrigins} only", "B14 no rehype-raw", "B15 frozen-lockfile CI, permissions contents: read", "B16 CSP frame-ancestors", "B17 no dangerouslySetInnerHTML"], "cleared": true },
-  "dev": { "status": "in_progress", "tasks_completed": ["01"], "files_created": ["docs/bridge-protocol.md"], "files_modified": [], "blocked_on": null },
-  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+  "dev": {
+    "status": "complete",
+    "tasks_completed": ["01", "02", "03", "04", "05", "06", "07"],
+    "commits": ["eb25fa7", "5a2e2a3", "9684b20", "d0ce8cf", "56d730b", "44cf1b8", "8b461ac"],
+    "notes": [
+      "Story root carries no component key — SDK consumers synthesize {...content, component: content_type} (rootBlok helper in demo)",
+      "Asset fields deliver raw UUIDs (no URL resolution in delivery responses) — demo stores the absolute asset URL in a link field instead; consider delivery-side asset resolution as backlog",
+      "Seed script generates its hero PNG programmatically (embedded encoder, no fixtures); verified live incl. idempotent rerun + localhost guard",
+      "@types/react-dom needed for renderToStaticMarkup typing under tsc strict"
+    ],
+    "files_created": ["docs/bridge-protocol.md", "docs/sdk-react.md", "pnpm-workspace.yaml", "package.json", ".github/workflows/ci.yml", "packages/bridge/*", "packages/sdk-react/*", "web/demo/*", "web/docs/*"],
+    "files_modified": ["packages/plugin-host/package.json (npm lock removed)", ".gitignore", "README.md", "docs/index.md", ".sdlc/ROADMAP.md"],
+    "blocked_on": null
+  },
+  "qa": {
+    "status": "complete",
+    "report_file": "qa-report.md",
+    "unit_tests": { "pass": 26, "fail": 0 },
+    "e2e_tests": { "pass": 29, "fail": 0 },
+    "iterations": 0,
+    "verdict": "PASS",
+    "notes": [
+      "Full Go suite green on isolated DB; 3 integration failures against the shared live DB were outbox-forwarder contention (run 5 touched no Go code) — backlog: dedicated test database convention",
+      "All live security probes passed: preview 404s/redirect normalization/secret strip, docs traversal 404s, client-bundle token grep clean (env names + live values)",
+      "Backlog: root-story _uid selectability convention (run 7), document.mouseleave hover-null (run 7), CSP frame-ancestors build-time semantics, demo PORT support"
+    ]
+  }
 }
