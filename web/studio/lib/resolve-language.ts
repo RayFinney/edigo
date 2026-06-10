@@ -24,6 +24,22 @@ export function resolveLanguage(
   return resolveNode(content, rootSchema, schemaOf, language, defaultLanguage, 0);
 }
 
+// Schema-independent deep strip, mirroring the server's resolver: the
+// strip-all guarantee must hold below unknown components and non-blok
+// containers too (V12). Beyond the depth cap objects collapse to {} rather
+// than risk leaking unresolved keys.
+function stripI18nDeep(value: unknown, depth: number): unknown {
+  if (Array.isArray(value)) return value.map((el) => stripI18nDeep(el, depth + 1));
+  if (typeof value !== "object" || value === null) return value;
+  const out: Record<string, unknown> = {};
+  if (depth >= MAX_DEPTH) return out;
+  for (const key of Object.keys(value)) {
+    if (key.includes(I18N)) continue; // strip-all guarantee
+    out[key] = stripI18nDeep((value as Record<string, unknown>)[key], depth + 1);
+  }
+  return out;
+}
+
 function resolveNode(
   node: Record<string, unknown>,
   schema: Field[] | undefined,
@@ -35,14 +51,14 @@ function resolveNode(
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(node)) {
     if (key.includes(I18N)) continue; // strip-all guarantee
-    out[key] = node[key];
+    out[key] = stripI18nDeep(node[key], depth + 1);
   }
   if (schema === undefined || depth >= MAX_DEPTH) return out;
 
   for (const field of schema) {
     if (field.translatable === true && language !== defaultLanguage) {
       const translated = own(node, `${field.name}${I18N}${language}`);
-      if (translated !== undefined) out[field.name] = translated;
+      if (translated !== undefined) out[field.name] = stripI18nDeep(translated, depth + 1);
     }
     if (field.type === "bloks") {
       const value = own(node, field.name);
