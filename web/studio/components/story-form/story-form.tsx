@@ -17,6 +17,9 @@ export interface StoryFormProps {
   onChange: (content: Record<string, unknown>) => void;
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
   fieldErrors?: Record<string, string>;
+  // visual-editor wiring (run 7); both default-undefined so the plain form view is untouched
+  selection?: { uid: string; nonce: number } | null;
+  onHoverBlok?: (uid: string | null) => void;
 }
 
 // Schema-driven form. Updates are shallow immutable copies keyed by schema
@@ -31,6 +34,8 @@ export function StoryForm({
   onChange,
   renderAssetPicker,
   fieldErrors,
+  selection,
+  onHoverBlok,
 }: StoryFormProps) {
   const isDefaultLang = language === defaultLanguage;
 
@@ -77,6 +82,8 @@ export function StoryForm({
                 structureLocked={!isDefaultLang}
                 onChange={(bloks) => setKey(field.name, bloks.length === 0 ? undefined : bloks)}
                 renderAssetPicker={renderAssetPicker}
+                selection={selection}
+                onHoverBlok={onHoverBlok}
               />
             ) : (
               <FieldInput

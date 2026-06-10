@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   closestCenter,
   DndContext,
@@ -50,6 +50,25 @@ export interface BlokListEditorProps {
   structureLocked: boolean; // non-default language: values editable, structure not
   onChange: (bloks: Blok[]) => void;
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
+  selection?: { uid: string; nonce: number } | null;
+  onHoverBlok?: (uid: string | null) => void;
+}
+
+// True when the blok or any nested blok carries the uid (used to auto-expand
+// ancestor cards on click-to-select).
+function containsUid(blok: Blok, uid: string): boolean {
+  if (blok._uid === uid) return true;
+  for (const key of Object.keys(blok)) {
+    const value = blok[key];
+    if (!Array.isArray(value)) continue;
+    for (const child of value) {
+      if (typeof child === "object" && child !== null && !Array.isArray(child) &&
+        containsUid(child as Blok, uid)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function BlokListEditor({
@@ -62,6 +81,8 @@ export function BlokListEditor({
   structureLocked,
   onChange,
   renderAssetPicker,
+  selection,
+  onHoverBlok,
 }: BlokListEditorProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const allowed =
@@ -96,6 +117,8 @@ export function BlokListEditor({
               onChange={(next) => onChange(value.map((b, j) => (j === i ? next : b)))}
               onRemove={() => onChange(value.filter((_, j) => j !== i))}
               renderAssetPicker={renderAssetPicker}
+              selection={selection}
+              onHoverBlok={onHoverBlok}
             />
           ))}
         </SortableContext>
@@ -137,6 +160,8 @@ function BlokCard({
   onChange,
   onRemove,
   renderAssetPicker,
+  selection,
+  onHoverBlok,
 }: {
   id: string;
   blok: Blok;
@@ -148,14 +173,34 @@ function BlokCard({
   onChange: (blok: Blok) => void;
   onRemove: () => void;
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
+  selection?: { uid: string; nonce: number } | null;
+  onHoverBlok?: (uid: string | null) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id,
     disabled: structureLocked,
   });
   const component = typeof blok.component === "string" ? blok.component : "?";
   const type = nestableTypes.get(component);
+  const uid = typeof blok._uid === "string" ? blok._uid : null;
+
+  // Click-to-select: expand when the selected uid lives in this subtree;
+  // scroll + flash when this card IS the selection.
+  useEffect(() => {
+    if (selection == null) return;
+    if (containsUid(blok, selection.uid)) setExpanded(true);
+    if (uid === selection.uid) {
+      cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setFlash(true);
+      const timer = setTimeout(() => setFlash(false), 1600);
+      return () => clearTimeout(timer);
+    }
+    // blok is intentionally not a dependency: selection identity drives this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection?.uid, selection?.nonce]);
   // first text-ish value as the card summary
   const summary = type?.schema
     .filter((f) => f.type === "text" || f.type === "textarea")
@@ -164,11 +209,18 @@ function BlokCard({
 
   return (
     <div
-      ref={setNodeRef}
+      ref={(el) => {
+        setNodeRef(el);
+        cardRef.current = el;
+      }}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="rounded-md border bg-background"
+      className={`rounded-md border bg-background transition-shadow ${flash ? "ring-2 ring-blue-500" : ""}`}
     >
-      <div className="flex items-center gap-1.5 px-2 py-1.5">
+      <div
+        className="flex items-center gap-1.5 px-2 py-1.5"
+        onMouseEnter={uid !== null && onHoverBlok !== undefined ? () => onHoverBlok(uid) : undefined}
+        onMouseLeave={onHoverBlok !== undefined ? () => onHoverBlok(null) : undefined}
+      >
         {!structureLocked ? (
           <button type="button" className="cursor-grab text-muted-foreground" {...attributes} {...listeners}>
             <GripVertical className="size-4" />
@@ -197,6 +249,8 @@ function BlokCard({
               depth={depth + 1}
               onChange={(next) => onChange(next)}
               renderAssetPicker={renderAssetPicker}
+              selection={selection}
+              onHoverBlok={onHoverBlok}
             />
           ) : (
             <p className="text-xs text-destructive">unknown component type "{component}"</p>

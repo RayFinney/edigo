@@ -127,6 +127,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.7)
+      '@edigo/bridge':
+        specifier: workspace:^
+        version: link:../../packages/bridge
       '@tanstack/react-query':
         specifier: ^5.80.0
         version: 5.101.0(react@19.2.7)

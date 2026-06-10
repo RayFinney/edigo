@@ -62,6 +62,7 @@ export interface StoryNode {
   content_type_id: string | null;
   position: number;
   content?: Record<string, unknown>;
+  published_at: string | null;
   created_at: string;
   updated_at: string;
 }
