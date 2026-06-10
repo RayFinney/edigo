@@ -64,3 +64,7 @@ curl -X POST :8080/mgmt/v1/spaces/$SP/roles -H "$ROOT" -d '{"name":"blog-editor"
 curl -X POST :8080/mgmt/v1/spaces/$SP/members -H "$ROOT" -d '{"user_id":"<erin>","role_id":"<role>"}'
 # Erin can now create/publish pages under blog/… and nothing else.
 ```
+
+## Token lifetime (a v1 decision)
+
+API tokens **do not expire automatically** in v1 — a deliberate decision, not an omission. Tokens are SHA-256 hashes at rest, shown exactly once, and **revocation is immediate** (effective on the next request). Automatic expiry would add rotation ceremony to every consuming frontend without closing a concrete v1 threat; the per-principal [rate limiter](configuration.md) bounds abuse of a leaked token until it is revoked. Rotation recipe: create the replacement token, deploy it to the consumer, revoke the old one — zero downtime. Revisit post-v1 if compliance requirements demand max-age policies.
