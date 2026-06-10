@@ -22,6 +22,7 @@ type storyDTO struct {
 	ContentTypeID *string        `json:"content_type_id"`
 	Position      int            `json:"position"`
 	Content       map[string]any `json:"content,omitempty"`
+	PublishedAt   *time.Time     `json:"published_at"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 }
@@ -32,7 +33,8 @@ func toStoryDTO(s story.Story) storyDTO {
 		Slug: s.Slug, FullSlug: s.FullSlug, ParentID: s.ParentID,
 		IsFolder: s.IsFolder, ContentTypeID: s.ContentTypeID,
 		Position: s.Position, Content: s.Content,
-		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		PublishedAt: s.PublishedAt,
+		CreatedAt:   s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }
 

@@ -1,6 +1,7 @@
 package space
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/sunzinet/edigo/internal/domain"
@@ -31,6 +32,33 @@ func TestSpaceValidate(t *testing.T) {
 		{"underscore language", func(s *Space) { s.Languages = []string{"en", "de_AT"} }, "languages"},
 		{"three letter language", func(s *Space) { s.Languages = []string{"en", "deu"} }, "languages"},
 		{"region format", func(s *Space) { s.Languages = []string{"en", "de-at7"} }, "languages"},
+
+		{"valid preview target", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "demo", Prefix: "", Template: "http://localhost:3000/api/preview?secret=x&slug=/{slug}"}}
+		}, ""},
+		{"javascript template", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "x", Template: "javascript:alert(1)//{slug}"}}
+		}, "preview_targets.0.template"},
+		{"data template", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "x", Template: "data:text/html,{slug}"}}
+		}, "preview_targets.0.template"},
+		{"template without slug", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "x", Template: "https://example.com/preview"}}
+		}, "preview_targets.0.template"},
+		{"template too long", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "x", Template: "https://example.com/{slug}?" + strings.Repeat("a", 500)}}
+		}, "preview_targets.0.template"},
+		{"bad prefix", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Name: "x", Prefix: "../etc", Template: "https://example.com/{slug}"}}
+		}, "preview_targets.0.prefix"},
+		{"target without name", func(s *Space) {
+			s.PreviewTargets = []PreviewTarget{{Template: "https://example.com/{slug}"}}
+		}, "preview_targets.0.name"},
+		{"too many targets", func(s *Space) {
+			for i := 0; i < 21; i++ {
+				s.PreviewTargets = append(s.PreviewTargets, PreviewTarget{Name: "t", Template: "https://example.com/{slug}"})
+			}
+		}, "preview_targets"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

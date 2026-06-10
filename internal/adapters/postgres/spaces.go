@@ -2,10 +2,32 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/space"
 )
+
+// previewTargetsJSON marshals the targets for the JSONB column; reads are
+// defensive — malformed stored JSON maps to an error, never a panic (V13).
+func previewTargetsJSON(targets []space.PreviewTarget) ([]byte, error) {
+	if targets == nil {
+		targets = []space.PreviewTarget{}
+	}
+	return json.Marshal(targets)
+}
+
+func scanPreviewTargets(raw []byte, dst *[]space.PreviewTarget) error {
+	if len(raw) == 0 {
+		*dst = nil
+		return nil
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return fmt.Errorf("preview_targets: %w", err)
+	}
+	return nil
+}
 
 type SpaceRepo struct {
 	tm *TxManager
@@ -14,18 +36,26 @@ type SpaceRepo struct {
 func NewSpaceRepo(tm *TxManager) *SpaceRepo { return &SpaceRepo{tm: tm} }
 
 func (r *SpaceRepo) Insert(ctx context.Context, s space.Space) error {
-	_, err := r.tm.DB(ctx).Exec(ctx, `
-		INSERT INTO spaces (id, name, slug, default_language, languages, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		s.ID, s.Name, s.Slug, s.DefaultLanguage, s.Languages, s.CreatedAt, s.UpdatedAt)
+	targets, err := previewTargetsJSON(s.PreviewTargets)
+	if err != nil {
+		return err
+	}
+	_, err = r.tm.DB(ctx).Exec(ctx, `
+		INSERT INTO spaces (id, name, slug, default_language, languages, preview_targets, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		s.ID, s.Name, s.Slug, s.DefaultLanguage, s.Languages, targets, s.CreatedAt, s.UpdatedAt)
 	return mapError(err)
 }
 
 func (r *SpaceRepo) Update(ctx context.Context, s space.Space) error {
+	targets, err := previewTargetsJSON(s.PreviewTargets)
+	if err != nil {
+		return err
+	}
 	tag, err := r.tm.DB(ctx).Exec(ctx, `
-		UPDATE spaces SET name = $2, default_language = $3, languages = $4, updated_at = $5
+		UPDATE spaces SET name = $2, default_language = $3, languages = $4, preview_targets = $5, updated_at = $6
 		WHERE id = $1`,
-		s.ID, s.Name, s.DefaultLanguage, s.Languages, s.UpdatedAt)
+		s.ID, s.Name, s.DefaultLanguage, s.Languages, targets, s.UpdatedAt)
 	if err != nil {
 		return mapError(err)
 	}
@@ -59,20 +89,26 @@ func (r *SpaceRepo) Delete(ctx context.Context, id string) error {
 }
 
 func (r *SpaceRepo) Get(ctx context.Context, id string) (space.Space, error) {
-	var s space.Space
+	var (
+		s   space.Space
+		raw []byte
+	)
 	err := r.tm.DB(ctx).QueryRow(ctx, `
-		SELECT id, name, slug, default_language, languages, created_at, updated_at
+		SELECT id, name, slug, default_language, languages, preview_targets, created_at, updated_at
 		FROM spaces WHERE id = $1`, id).
-		Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &s.CreatedAt, &s.UpdatedAt)
+		Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &raw, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		return space.Space{}, mapError(err)
+	}
+	if err := scanPreviewTargets(raw, &s.PreviewTargets); err != nil {
+		return space.Space{}, err
 	}
 	return s, nil
 }
 
 func (r *SpaceRepo) List(ctx context.Context) ([]space.Space, error) {
 	rows, err := r.tm.DB(ctx).Query(ctx, `
-		SELECT id, name, slug, default_language, languages, created_at, updated_at
+		SELECT id, name, slug, default_language, languages, preview_targets, created_at, updated_at
 		FROM spaces ORDER BY created_at`)
 	if err != nil {
 		return nil, mapError(err)
@@ -80,9 +116,15 @@ func (r *SpaceRepo) List(ctx context.Context) ([]space.Space, error) {
 	defer rows.Close()
 	var out []space.Space
 	for rows.Next() {
-		var s space.Space
-		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		var (
+			s   space.Space
+			raw []byte
+		)
+		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &raw, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, mapError(err)
+		}
+		if err := scanPreviewTargets(raw, &s.PreviewTargets); err != nil {
+			return nil, err
 		}
 		out = append(out, s)
 	}
@@ -93,7 +135,7 @@ func (r *SpaceRepo) List(ctx context.Context) ([]space.Space, error) {
 // no membership row, no space).
 func (r *SpaceRepo) ListForUser(ctx context.Context, userID string) ([]space.Space, error) {
 	rows, err := r.tm.DB(ctx).Query(ctx, `
-		SELECT s.id, s.name, s.slug, s.default_language, s.languages, s.created_at, s.updated_at
+		SELECT s.id, s.name, s.slug, s.default_language, s.languages, s.preview_targets, s.created_at, s.updated_at
 		FROM spaces s
 		JOIN memberships m ON m.space_id = s.id
 		WHERE m.user_id = $1
@@ -104,9 +146,15 @@ func (r *SpaceRepo) ListForUser(ctx context.Context, userID string) ([]space.Spa
 	defer rows.Close()
 	var out []space.Space
 	for rows.Next() {
-		var s space.Space
-		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		var (
+			s   space.Space
+			raw []byte
+		)
+		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &raw, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, mapError(err)
+		}
+		if err := scanPreviewTargets(raw, &s.PreviewTargets); err != nil {
+			return nil, err
 		}
 		out = append(out, s)
 	}

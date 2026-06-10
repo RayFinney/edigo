@@ -83,6 +83,7 @@ type UpdateCmd struct {
 	Name            string
 	DefaultLanguage string
 	Languages       []string
+	PreviewTargets  []space.PreviewTarget
 }
 
 func (s *Service) Update(ctx context.Context, cmd UpdateCmd) (space.Space, error) {
@@ -102,6 +103,7 @@ func (s *Service) Update(ctx context.Context, cmd UpdateCmd) (space.Space, error
 		sp.Name = cmd.Name
 		sp.DefaultLanguage = cmd.DefaultLanguage
 		sp.Languages = cmd.Languages
+		sp.PreviewTargets = cmd.PreviewTargets
 		sp.UpdatedAt = s.clock.Now()
 		if err := sp.Validate(); err != nil {
 			return err

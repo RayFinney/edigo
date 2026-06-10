@@ -11,20 +11,26 @@ import (
 )
 
 type spaceDTO struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	Slug            string    `json:"slug"`
-	DefaultLanguage string    `json:"default_language"`
-	Languages       []string  `json:"languages"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              string                `json:"id"`
+	Name            string                `json:"name"`
+	Slug            string                `json:"slug"`
+	DefaultLanguage string                `json:"default_language"`
+	Languages       []string              `json:"languages"`
+	PreviewTargets  []space.PreviewTarget `json:"preview_targets"`
+	CreatedAt       time.Time             `json:"created_at"`
+	UpdatedAt       time.Time             `json:"updated_at"`
 }
 
 func toSpaceDTO(s space.Space) spaceDTO {
+	targets := s.PreviewTargets
+	if targets == nil {
+		targets = []space.PreviewTarget{}
+	}
 	return spaceDTO{
 		ID: s.ID, Name: s.Name, Slug: s.Slug,
 		DefaultLanguage: s.DefaultLanguage, Languages: s.Languages,
-		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		PreviewTargets: targets,
+		CreatedAt:      s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }
 
@@ -57,9 +63,10 @@ func (h *spaceHandlers) create(w http.ResponseWriter, r *http.Request) {
 
 func (h *spaceHandlers) update(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name            string   `json:"name"`
-		DefaultLanguage string   `json:"default_language"`
-		Languages       []string `json:"languages"`
+		Name            string                `json:"name"`
+		DefaultLanguage string                `json:"default_language"`
+		Languages       []string              `json:"languages"`
+		PreviewTargets  []space.PreviewTarget `json:"preview_targets"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, r, h.log, err)
@@ -68,6 +75,7 @@ func (h *spaceHandlers) update(w http.ResponseWriter, r *http.Request) {
 	sp, err := h.svc.Update(r.Context(), appspace.UpdateCmd{
 		ID: r.PathValue("spaceId"), Name: body.Name,
 		DefaultLanguage: body.DefaultLanguage, Languages: body.Languages,
+		PreviewTargets: body.PreviewTargets,
 	})
 	if err != nil {
 		writeError(w, r, h.log, err)

@@ -20,23 +20,14 @@ func toVersionDTO(v story.Version) versionDTO {
 	return versionDTO{ID: v.ID, StoryID: v.StoryID, Action: v.Action, Content: v.Content, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt}
 }
 
-// publishedStoryDTO adds publish metadata to the management story view.
-type publishedStoryDTO struct {
-	storyDTO
-	PublishedAt *time.Time `json:"published_at"`
-}
-
-func toPublishedStoryDTO(s story.Story) publishedStoryDTO {
-	return publishedStoryDTO{storyDTO: toStoryDTO(s), PublishedAt: s.PublishedAt}
-}
-
 func (h *storyHandlers) publish(w http.ResponseWriter, r *http.Request) {
 	st, err := h.svc.Publish(r.Context(), r.PathValue("spaceId"), r.PathValue("storyId"))
 	if err != nil {
 		writeError(w, r, h.log, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toPublishedStoryDTO(st))
+	// published_at now lives on storyDTO itself (run 7).
+	writeJSON(w, http.StatusOK, toStoryDTO(st))
 }
 
 func (h *storyHandlers) unpublish(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +36,7 @@ func (h *storyHandlers) unpublish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.log, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toPublishedStoryDTO(st))
+	writeJSON(w, http.StatusOK, toStoryDTO(st))
 }
 
 func (h *storyHandlers) listVersions(w http.ResponseWriter, r *http.Request) {
@@ -88,5 +79,5 @@ func (h *storyHandlers) restore(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.log, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toPublishedStoryDTO(st))
+	writeJSON(w, http.StatusOK, toStoryDTO(st))
 }
