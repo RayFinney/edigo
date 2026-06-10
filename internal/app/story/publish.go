@@ -5,8 +5,10 @@ import (
 	"maps"
 
 	"github.com/sunzinet/edigo/internal/app"
+	"github.com/sunzinet/edigo/internal/app/authz"
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/event"
+	"github.com/sunzinet/edigo/internal/domain/rbac"
 	"github.com/sunzinet/edigo/internal/domain/story"
 )
 
@@ -47,7 +49,11 @@ func (s *Service) Publish(ctx context.Context, spaceID, id string) (story.Story,
 		if st.IsFolder {
 			return domain.NewValidation("id", "folders cannot be published")
 		}
-		if err := s.validateStoryContent(ctx, &st, story.ModePublish); err != nil {
+		ctSlug, err := s.validateStoryContent(ctx, &st, story.ModePublish)
+		if err != nil {
+			return err
+		}
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentPublish, st.FullSlug, ctSlug); err != nil {
 			return err
 		}
 		now := s.clock.Now()
@@ -87,6 +93,13 @@ func (s *Service) Unpublish(ctx context.Context, spaceID, id string) (story.Stor
 		var err error
 		st, err = s.repo.Get(ctx, cmd.SpaceID, cmd.ID)
 		if err != nil {
+			return err
+		}
+		ctSlug, err := s.typeSlugOf(ctx, &st)
+		if err != nil {
+			return err
+		}
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentPublish, st.FullSlug, ctSlug); err != nil {
 			return err
 		}
 		st.PublishedContent = nil

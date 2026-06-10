@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/sunzinet/edigo/internal/app"
+	"github.com/sunzinet/edigo/internal/app/authz"
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/contenttype"
 	"github.com/sunzinet/edigo/internal/domain/event"
+	"github.com/sunzinet/edigo/internal/domain/rbac"
 	"github.com/sunzinet/edigo/internal/domain/space"
 	"github.com/sunzinet/edigo/internal/domain/story"
 )
@@ -125,10 +127,15 @@ func (s *Service) Create(ctx context.Context, cmd CreateCmd) (story.Story, error
 			return err
 		}
 		st.FullSlug = joinSlug(parentSlug, st.Slug)
+		ctSlug := ""
 		if !st.IsFolder {
-			if err := s.validateStoryContent(ctx, &st, story.ModeDraft); err != nil {
+			if ctSlug, err = s.validateStoryContent(ctx, &st, story.ModeDraft); err != nil {
 				return err
 			}
+		}
+		// U18: the check target is the RESULTING full_slug
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentWrite, st.FullSlug, ctSlug); err != nil {
+			return err
 		}
 		if err := s.repo.Insert(ctx, st); err != nil {
 			return err
@@ -170,13 +177,17 @@ func (s *Service) Update(ctx context.Context, cmd UpdateCmd) (story.Story, error
 		if err := st.Validate(); err != nil {
 			return err
 		}
+		ctSlug := ""
 		if !st.IsFolder {
 			st.Content = cmd.Content
-			if err := s.validateStoryContent(ctx, &st, story.ModeDraft); err != nil {
+			if ctSlug, err = s.validateStoryContent(ctx, &st, story.ModeDraft); err != nil {
 				return err
 			}
 		} else if len(cmd.Content) > 0 {
 			return domain.NewValidation("content", "folders have no content")
+		}
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentWrite, st.FullSlug, ctSlug); err != nil {
+			return err
 		}
 		if err := s.repo.Update(ctx, st); err != nil {
 			return err
@@ -233,9 +244,22 @@ func (s *Service) Move(ctx context.Context, cmd MoveCmd) (story.Story, error) {
 				return domain.NewValidation("parent_id", "cannot move a folder into its own subtree")
 			}
 		}
+		// U18: moving requires write permission on BOTH ends — the current
+		// location and the resulting one.
+		ctSlug, err := s.typeSlugOf(ctx, &st)
+		if err != nil {
+			return err
+		}
+		newFullSlug := joinSlug(parentSlug, st.Slug)
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentWrite, st.FullSlug, ctSlug); err != nil {
+			return err
+		}
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentWrite, newFullSlug, ctSlug); err != nil {
+			return err
+		}
 		st.ParentID = cmd.ParentID
 		st.Position = cmd.Position
-		st.FullSlug = joinSlug(parentSlug, st.Slug)
+		st.FullSlug = newFullSlug
 		st.UpdatedAt = s.clock.Now()
 		if err := s.repo.UpdateTree(ctx, st); err != nil {
 			return err
@@ -277,6 +301,13 @@ func (s *Service) Delete(ctx context.Context, spaceID, id string) error {
 		if err != nil {
 			return err
 		}
+		ctSlug, err := s.typeSlugOf(ctx, &st)
+		if err != nil {
+			return err
+		}
+		if err := authz.CheckContent(ctx, st.SpaceID, rbac.ContentWrite, st.FullSlug, ctSlug); err != nil {
+			return err
+		}
 		if st.IsFolder {
 			n, err := s.repo.CountChildren(ctx, spaceID, id)
 			if err != nil {
@@ -301,7 +332,37 @@ func (s *Service) Delete(ctx context.Context, spaceID, id string) error {
 }
 
 func (s *Service) Get(ctx context.Context, spaceID, id string) (story.Story, error) {
-	return s.repo.Get(ctx, spaceID, id)
+	st, err := s.repo.Get(ctx, spaceID, id)
+	if err != nil {
+		return story.Story{}, err
+	}
+	// U19 hardening: single-story reads honor the content.read scope.
+	if authz.NeedsContentCheck(ctx, spaceID) {
+		ctSlug, err := s.typeSlugOf(ctx, &st)
+		if err != nil {
+			return story.Story{}, err
+		}
+		if err := authz.CheckContent(ctx, spaceID, rbac.ContentRead, st.FullSlug, ctSlug); err != nil {
+			return story.Story{}, err
+		}
+	}
+	return st, nil
+}
+
+// typeSlugOf resolves the content-type slug used for permission scoping;
+// folders scope with "". Loads only when a fine check will actually run.
+func (s *Service) typeSlugOf(ctx context.Context, st *story.Story) (string, error) {
+	if st.IsFolder || st.ContentTypeID == nil {
+		return "", nil
+	}
+	if !authz.NeedsContentCheck(ctx, st.SpaceID) {
+		return "", nil
+	}
+	ct, err := s.types.Get(ctx, st.SpaceID, *st.ContentTypeID)
+	if err != nil {
+		return "", err
+	}
+	return ct.Slug, nil
 }
 
 func (s *Service) List(ctx context.Context, q ListQuery) ([]story.Story, int, error) {
@@ -334,33 +395,34 @@ func (s *Service) parentFullSlug(ctx context.Context, spaceID string, parentID *
 }
 
 // validateStoryContent loads the content type and space, injects _uids, and
-// runs schema validation. Mutates st.Content (uid injection).
-func (s *Service) validateStoryContent(ctx context.Context, st *story.Story, mode story.Mode) error {
+// runs schema validation. Mutates st.Content (uid injection). Returns the
+// content-type slug for permission scoping.
+func (s *Service) validateStoryContent(ctx context.Context, st *story.Story, mode story.Mode) (string, error) {
 	ct, err := s.types.Get(ctx, st.SpaceID, *st.ContentTypeID)
 	if errors.Is(err, domain.ErrNotFound) {
-		return domain.NewValidation("content_type_id", "content type does not exist")
+		return "", domain.NewValidation("content_type_id", "content type does not exist")
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	if ct.Kind != contenttype.KindRoot {
-		return domain.NewValidation("content_type_id", "stories require a root content type")
+		return "", domain.NewValidation("content_type_id", "stories require a root content type")
 	}
 	sp, err := s.spaces.Get(ctx, st.SpaceID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if st.Content == nil {
 		st.Content = map[string]any{}
 	}
 	resolve := s.resolver(ctx, st.SpaceID)
 	if err := story.EnsureUIDs(ct.Schema, resolve, st.Content, s.ids.NewID); err != nil {
-		return err
+		return "", err
 	}
 	if err := story.ValidateContent(ct.Schema, resolve, sp.Languages, sp.DefaultLanguage, st.Content, mode); err != nil {
-		return err
+		return "", err
 	}
-	return s.checkAssetRefs(ctx, st.SpaceID, ct.Schema, resolve, st.Content)
+	return ct.Slug, s.checkAssetRefs(ctx, st.SpaceID, ct.Schema, resolve, st.Content)
 }
 
 // checkAssetRefs verifies every asset field references an existing,

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sunzinet/edigo/internal/app/apptest"
+	"github.com/sunzinet/edigo/internal/app/authz"
 	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/contenttype"
 	"github.com/sunzinet/edigo/internal/domain/space"
@@ -179,9 +180,15 @@ func newTestServiceWithHooks(hooks *apptest.Hooks) (*Service, *fakeRepo) {
 
 func ptr(s string) *string { return &s }
 
+// rootCtx carries a root principal — unit tests exercise domain/use-case
+// logic; RBAC scoping has its own dedicated tests.
+func rootCtx() context.Context {
+	return authz.WithPrincipal(context.Background(), authz.Principal{Kind: authz.KindRoot})
+}
+
 func TestCreateFolderAndStory(t *testing.T) {
 	svc, _, outbox := newTestService()
-	folder, err := svc.Create(context.Background(), CreateCmd{
+	folder, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "Blog", Slug: "blog", IsFolder: true,
 	})
 	if err != nil {
@@ -190,7 +197,7 @@ func TestCreateFolderAndStory(t *testing.T) {
 	if folder.FullSlug != "blog" {
 		t.Fatalf("folder full_slug = %q", folder.FullSlug)
 	}
-	st, err := svc.Create(context.Background(), CreateCmd{
+	st, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "Post", Slug: "post-1", ParentID: &folder.ID,
 		ContentTypeID: ptr("ct-page"),
 		Content:       map[string]any{"title": "Hi", "body": []any{map[string]any{"component": "hero", "headline": "h"}}},
@@ -213,8 +220,8 @@ func TestCreateFolderAndStory(t *testing.T) {
 
 func TestCreateRejects(t *testing.T) {
 	svc, _, _ := newTestService()
-	folder, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
-	st, _ := svc.Create(context.Background(), CreateCmd{
+	folder, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
+	st, _ := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S", Slug: "s", ContentTypeID: ptr("ct-page"), Content: map[string]any{"title": "x"},
 	})
 
@@ -235,7 +242,7 @@ func TestCreateRejects(t *testing.T) {
 	_ = folder
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := svc.Create(context.Background(), tc.cmd)
+			_, err := svc.Create(rootCtx(), tc.cmd)
 			v, ok := domain.AsValidation(err)
 			if !ok {
 				t.Fatalf("expected validation error, got %v", err)
@@ -249,11 +256,11 @@ func TestCreateRejects(t *testing.T) {
 
 func TestMoveCycleRejected(t *testing.T) {
 	svc, repo, _ := newTestService()
-	top, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "A", Slug: "a", IsFolder: true})
-	mid, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "B", Slug: "b", IsFolder: true, ParentID: &top.ID})
+	top, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "A", Slug: "a", IsFolder: true})
+	mid, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "B", Slug: "b", IsFolder: true, ParentID: &top.ID})
 
 	// moving A under its own child B → cycle
-	_, err := svc.Move(context.Background(), MoveCmd{SpaceID: "sp", ID: top.ID, ParentID: &mid.ID})
+	_, err := svc.Move(rootCtx(), MoveCmd{SpaceID: "sp", ID: top.ID, ParentID: &mid.ID})
 	v, ok := domain.AsValidation(err)
 	if !ok {
 		t.Fatalf("expected validation error, got %v", err)
@@ -262,7 +269,7 @@ func TestMoveCycleRejected(t *testing.T) {
 		t.Fatalf("expected parent_id detail, got %v", v.Details)
 	}
 	// moving A under itself → cycle
-	if _, err := svc.Move(context.Background(), MoveCmd{SpaceID: "sp", ID: top.ID, ParentID: &top.ID}); err == nil {
+	if _, err := svc.Move(rootCtx(), MoveCmd{SpaceID: "sp", ID: top.ID, ParentID: &top.ID}); err == nil {
 		t.Fatal("expected self-move rejection")
 	}
 	if len(repo.recomputed) != 0 {
@@ -272,10 +279,10 @@ func TestMoveCycleRejected(t *testing.T) {
 
 func TestMoveFolderRecomputesDescendants(t *testing.T) {
 	svc, repo, outbox := newTestService()
-	a, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "A", Slug: "a", IsFolder: true})
-	b, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "B", Slug: "b", IsFolder: true})
+	a, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "A", Slug: "a", IsFolder: true})
+	b, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "B", Slug: "b", IsFolder: true})
 
-	moved, err := svc.Move(context.Background(), MoveCmd{SpaceID: "sp", ID: a.ID, ParentID: &b.ID})
+	moved, err := svc.Move(rootCtx(), MoveCmd{SpaceID: "sp", ID: a.ID, ParentID: &b.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,21 +301,21 @@ func TestMoveFolderRecomputesDescendants(t *testing.T) {
 
 func TestDeleteNonEmptyFolderConflicts(t *testing.T) {
 	svc, _, _ := newTestService()
-	folder, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
-	_, _ = svc.Create(context.Background(), CreateCmd{
+	folder, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
+	_, _ = svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S", Slug: "s", ParentID: &folder.ID, ContentTypeID: ptr("ct-page"), Content: map[string]any{"title": "x"},
 	})
-	if err := svc.Delete(context.Background(), "sp", folder.ID); !errors.Is(err, domain.ErrConflict) {
+	if err := svc.Delete(rootCtx(), "sp", folder.ID); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("expected conflict, got %v", err)
 	}
 }
 
 func TestListBounds(t *testing.T) {
 	svc, _, _ := newTestService()
-	if _, _, err := svc.List(context.Background(), ListQuery{SpaceID: "sp", Page: 0, PerPage: 10}); err == nil {
+	if _, _, err := svc.List(rootCtx(), ListQuery{SpaceID: "sp", Page: 0, PerPage: 10}); err == nil {
 		t.Fatal("expected page bound error")
 	}
-	if _, _, err := svc.List(context.Background(), ListQuery{SpaceID: "sp", Page: 1, PerPage: 101}); err == nil {
+	if _, _, err := svc.List(rootCtx(), ListQuery{SpaceID: "sp", Page: 1, PerPage: 101}); err == nil {
 		t.Fatal("expected per_page bound error")
 	}
 }

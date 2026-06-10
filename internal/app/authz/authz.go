@@ -102,6 +102,12 @@ func HasAnyMembership(p Principal, spaceID string) bool {
 	return p.Kind == KindUser && p.HasMembership
 }
 
+// NeedsContentCheck lets callers skip loading scoping inputs (e.g. the
+// content-type slug) for principals that bypass RBAC anyway.
+func NeedsContentCheck(ctx context.Context, spaceID string) bool {
+	return !bypasses(PrincipalFrom(ctx), spaceID)
+}
+
 // CheckContent is the fine-grained decision used inside story use cases:
 // subtree/type scoping for content actions (U18). Fails closed (U14).
 func CheckContent(ctx context.Context, spaceID string, action rbac.Action, fullSlug, ctSlug string) error {

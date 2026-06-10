@@ -1,7 +1,6 @@
 package story
 
 import (
-	"context"
 	"slices"
 	"testing"
 
@@ -13,7 +12,7 @@ func TestPublishCopiesDraftAndGatesRequired(t *testing.T) {
 	svc, repo, outbox := newTestService()
 
 	// draft without the required title saves fine…
-	st, err := svc.Create(context.Background(), CreateCmd{
+	st, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S", Slug: "s", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{"title__i18n__de": "Hallo"},
 	})
@@ -21,7 +20,7 @@ func TestPublishCopiesDraftAndGatesRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	// …but publishing it hits the required gate
-	_, err = svc.Publish(context.Background(), "sp", st.ID)
+	_, err = svc.Publish(rootCtx(), "sp", st.ID)
 	v, ok := domain.AsValidation(err)
 	if !ok {
 		t.Fatalf("expected validation error, got %v", err)
@@ -31,13 +30,13 @@ func TestPublishCopiesDraftAndGatesRequired(t *testing.T) {
 	}
 
 	// complete the draft, publish succeeds, published == draft
-	if _, err := svc.Update(context.Background(), UpdateCmd{
+	if _, err := svc.Update(rootCtx(), UpdateCmd{
 		SpaceID: "sp", ID: st.ID, Name: "S",
 		Content: map[string]any{"title": "Hi", "title__i18n__de": "Hallo"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	published, err := svc.Publish(context.Background(), "sp", st.ID)
+	published, err := svc.Publish(rootCtx(), "sp", st.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +58,7 @@ func TestPublishCopiesDraftAndGatesRequired(t *testing.T) {
 	}
 
 	// unpublish clears
-	un, err := svc.Unpublish(context.Background(), "sp", st.ID)
+	un, err := svc.Unpublish(rootCtx(), "sp", st.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,8 +69,8 @@ func TestPublishCopiesDraftAndGatesRequired(t *testing.T) {
 
 func TestPublishFolderRejected(t *testing.T) {
 	svc, _, _ := newTestService()
-	folder, _ := svc.Create(context.Background(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
-	if _, err := svc.Publish(context.Background(), "sp", folder.ID); err == nil {
+	folder, _ := svc.Create(rootCtx(), CreateCmd{SpaceID: "sp", Name: "F", Slug: "f", IsFolder: true})
+	if _, err := svc.Publish(rootCtx(), "sp", folder.ID); err == nil {
 		t.Fatal("expected folder publish rejection")
 	}
 }
@@ -80,19 +79,19 @@ func TestRestoreGoesThroughUpdate(t *testing.T) {
 	hooks := &apptest.Hooks{}
 	svc, repo := newTestServiceWithHooks(hooks)
 
-	st, err := svc.Create(context.Background(), CreateCmd{
+	st, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S", Slug: "s", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{"title": "v1"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Update(context.Background(), UpdateCmd{SpaceID: "sp", ID: st.ID, Name: "S", Content: map[string]any{"title": "v2"}}); err != nil {
+	if _, err := svc.Update(rootCtx(), UpdateCmd{SpaceID: "sp", ID: st.ID, Name: "S", Content: map[string]any{"title": "v2"}}); err != nil {
 		t.Fatal(err)
 	}
 
 	// restore the only recorded version (the "v2" save snapshot)
-	restored, err := svc.Restore(context.Background(), "sp", st.ID, repo.versions[0].ID)
+	restored, err := svc.Restore(rootCtx(), "sp", st.ID, repo.versions[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}

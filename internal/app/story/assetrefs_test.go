@@ -1,7 +1,6 @@
 package story
 
 import (
-	"context"
 	"testing"
 
 	"github.com/sunzinet/edigo/internal/domain"
@@ -17,7 +16,7 @@ func TestAssetRefValidation(t *testing.T) {
 	assets.missing[assetMissing] = true
 
 	// valid ref (top level and nested) passes
-	if _, err := svc.Create(context.Background(), CreateCmd{
+	if _, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S", Slug: "s", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{
 			"title": "x", "image": assetOK,
@@ -28,7 +27,7 @@ func TestAssetRefValidation(t *testing.T) {
 	}
 
 	// unknown ref at top level → 422 with path + undifferentiated message
-	_, err := svc.Create(context.Background(), CreateCmd{
+	_, err := svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S2", Slug: "s2", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{"title": "x", "image": assetMissing},
 	})
@@ -41,7 +40,7 @@ func TestAssetRefValidation(t *testing.T) {
 	}
 
 	// unknown ref nested in a blok → path includes the blok index
-	_, err = svc.Create(context.Background(), CreateCmd{
+	_, err = svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S3", Slug: "s3", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{
 			"title": "x",
@@ -57,7 +56,7 @@ func TestAssetRefValidation(t *testing.T) {
 	}
 
 	// non-UUID asset value is rejected at the schema layer (never hits ExistAll)
-	_, err = svc.Create(context.Background(), CreateCmd{
+	_, err = svc.Create(rootCtx(), CreateCmd{
 		SpaceID: "sp", Name: "S4", Slug: "s4", ContentTypeID: ptr("ct-page"),
 		Content: map[string]any{"title": "x", "image": "not-a-uuid"},
 	})
