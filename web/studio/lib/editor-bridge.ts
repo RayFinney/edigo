@@ -7,7 +7,7 @@
 // never "*" (V5, V7).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createEditorCore, type BridgeMessage, type EditorCore } from "@edigo/bridge";
+import { createEditorCore, FIELD_RE, type BridgeMessage, type EditorCore } from "@edigo/bridge";
 
 export type EditorBridgeStatus = "idle" | "connecting" | "connected";
 
@@ -25,7 +25,7 @@ export function useEditorBridge({
 }: {
   iframeRef: React.RefObject<HTMLIFrameElement | null>;
   frameOrigin: string | null;
-  onSelect?: (uid: string) => void;
+  onSelect?: (uid: string, field?: string) => void;
   onHover?: (uid: string | null) => void;
 }): EditorBridge {
   const [status, setStatus] = useState<EditorBridgeStatus>("idle");
@@ -66,9 +66,16 @@ export function useEditorBridge({
         case "ready":
           setStatus("connected");
           break;
-        case "select":
-          onSelectRef.current?.(msg.payload.uid as string);
+        case "select": {
+          // v1.1: optional field, re-validated here before it can ever reach
+          // a DOM query (P1; the protocol layer already gates it too)
+          const field = msg.payload.field;
+          onSelectRef.current?.(
+            msg.payload.uid as string,
+            typeof field === "string" && FIELD_RE.test(field) ? field : undefined,
+          );
           break;
+        }
         case "hover":
           onHoverRef.current?.(msg.payload.uid as string | null);
           break;

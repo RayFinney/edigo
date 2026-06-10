@@ -170,7 +170,8 @@ function TreeRow({
         {node.is_folder ? (
           <span className="text-sm font-medium">{node.name}</span>
         ) : (
-          <Link href={`/spaces/${spaceId}/content/story/${node.id}`} className="text-sm font-medium hover:underline">
+          /* the visual editor is the default story view; the form view is the option */
+          <Link href={`/spaces/${spaceId}/content/story/${node.id}/visual`} className="text-sm font-medium hover:underline">
             {node.name}
           </Link>
         )}
@@ -197,7 +198,7 @@ function TreeRow({
               ) : null}
               {!node.is_folder ? (
                 <DropdownMenuItem asChild>
-                  <Link href={`/spaces/${spaceId}/content/story/${node.id}/visual`}>Visual editor</Link>
+                  <Link href={`/spaces/${spaceId}/content/story/${node.id}`}>Form view</Link>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={() => onAction({ kind: "rename", node })}>Rename</DropdownMenuItem>

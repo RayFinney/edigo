@@ -18,7 +18,7 @@ export interface StoryFormProps {
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
   fieldErrors?: Record<string, string>;
   // visual-editor wiring (run 7); both default-undefined so the plain form view is untouched
-  selection?: { uid: string; nonce: number } | null;
+  selection?: { uid: string; field?: string; nonce: number } | null;
   onHoverBlok?: (uid: string | null) => void;
 }
 

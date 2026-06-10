@@ -38,7 +38,7 @@ export default function VisualEditorPage() {
   const [loadedAt, setLoadedAt] = useState("");
   const [language, setLanguage] = useState("");
   const [viewport, setViewport] = useState("full");
-  const [selection, setSelection] = useState<{ uid: string; nonce: number } | null>(null);
+  const [selection, setSelection] = useState<{ uid: string; field?: string; nonce: number } | null>(null);
   const [publishErrors, setPublishErrors] = useState<Record<string, string> | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lock = useEditLock(spaceId, storyId);
@@ -73,7 +73,7 @@ export default function VisualEditorPage() {
   const bridge = useEditorBridge({
     iframeRef,
     frameOrigin: preview?.origin ?? null,
-    onSelect: (uid) => setSelection((s) => ({ uid, nonce: (s?.nonce ?? 0) + 1 })),
+    onSelect: (uid, field) => setSelection((s) => ({ uid, field, nonce: (s?.nonce ?? 0) + 1 })),
   });
 
   // live push: delivery-shaped, language-resolved, debounced 150ms (V12)
@@ -165,26 +165,6 @@ export default function VisualEditorPage() {
   if (story.data.is_folder) return <p className="text-sm text-muted-foreground">Folders have no content.</p>;
 
   const dirty = dirtyNow;
-
-  if (preview === null) {
-    return (
-      <div className="mx-auto max-w-md p-12 text-center">
-        <h1 className="mb-2 text-lg font-semibold">No preview target</h1>
-        <p className="mb-4 text-sm text-muted-foreground">
-          The visual editor needs a preview URL template covering <code>/{story.data.full_slug}</code>.
-        </p>
-        <div className="flex justify-center gap-2">
-          <Button variant="outline" asChild>
-            <Link href={`/spaces/${spaceId}/settings`}>Configure preview targets</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href={`/spaces/${spaceId}/content/story/${storyId}`}>Open form view</Link>
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   const activeViewport = VIEWPORTS.find((v) => v.key === viewport) ?? VIEWPORTS[2];
 
   return (
@@ -216,9 +196,11 @@ export default function VisualEditorPage() {
         <Badge variant={story.data.published_at !== null ? "default" : "secondary"}>
           {story.data.published_at !== null ? "published" : "draft"}
         </Badge>
-        <Badge variant="outline" data-testid="bridge-status">
-          {bridge.status === "connected" ? "preview connected" : bridge.status === "connecting" ? "connecting…" : "no bridge"}
-        </Badge>
+        {preview !== null ? (
+          <Badge variant="outline" data-testid="bridge-status">
+            {bridge.status === "connected" ? "preview connected" : bridge.status === "connecting" ? "connecting…" : "no bridge"}
+          </Badge>
+        ) : null}
         {space.data.languages.length > 1 ? (
           <Tabs value={language} onValueChange={setLanguage}>
             <TabsList className="h-8">
@@ -231,22 +213,26 @@ export default function VisualEditorPage() {
           </Tabs>
         ) : null}
         <div className="ml-auto flex items-center gap-1">
-          {VIEWPORTS.map(({ key, label, icon: Icon }) => (
-            <Button
-              key={key}
-              variant={viewport === key ? "secondary" : "ghost"}
-              size="icon"
-              title={label}
-              onClick={() => setViewport(key)}
-            >
-              <Icon className="size-4" />
-            </Button>
-          ))}
-          <Button variant="ghost" size="icon" title="open preview in new tab" asChild>
-            <a href={preview.url} target="_blank" rel="noreferrer noopener">
-              <ExternalLink className="size-4" />
-            </a>
-          </Button>
+          {preview !== null ? (
+            <>
+              {VIEWPORTS.map(({ key, label, icon: Icon }) => (
+                <Button
+                  key={key}
+                  variant={viewport === key ? "secondary" : "ghost"}
+                  size="icon"
+                  title={label}
+                  onClick={() => setViewport(key)}
+                >
+                  <Icon className="size-4" />
+                </Button>
+              ))}
+              <Button variant="ghost" size="icon" title="open preview in new tab" asChild>
+                <a href={preview.url} target="_blank" rel="noreferrer noopener">
+                  <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            </>
+          ) : null}
           <Button variant="outline" size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || readOnly}>
             Publish
           </Button>
@@ -298,13 +284,26 @@ export default function VisualEditorPage() {
           {/* sandbox: the frame needs scripts + its own origin (draft cookie) +
               forms; the security boundary is the cross-origin separation and
               the pinned postMessage channel, not the sandbox itself (V4) */}
-          <iframe
-            ref={iframeRef}
-            src={preview.url}
-            sandbox="allow-scripts allow-same-origin allow-forms"
-            className={cn("h-full rounded-md border bg-white shadow-sm", activeViewport.className)}
-            title="preview"
-          />
+          {preview !== null ? (
+            <iframe
+              ref={iframeRef}
+              src={preview.url}
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              className={cn("h-full rounded-md border bg-white shadow-sm", activeViewport.className)}
+              title="preview"
+            />
+          ) : (
+            <div className="m-auto max-w-sm rounded-md border bg-background p-6 text-center">
+              <p className="mb-1 text-sm font-medium">No preview target</p>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Editing works; the live preview needs a URL template covering{" "}
+                <code>/{story.data.full_slug}</code>.
+              </p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/spaces/${spaceId}/settings`}>Configure preview targets</Link>
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

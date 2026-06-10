@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FIELD_RE } from "@edigo/bridge";
 import { contentValue, MAX_BLOK_DEPTH } from "@/lib/schema";
 import type { ContentType, Field } from "@/lib/types";
 import { StoryForm } from "./story-form";
@@ -53,7 +54,7 @@ export interface BlokListEditorProps {
   structureLocked: boolean; // non-default language: values editable, structure not
   onChange: (bloks: Blok[]) => void;
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
-  selection?: { uid: string; nonce: number } | null;
+  selection?: { uid: string; field?: string; nonce: number } | null;
   onHoverBlok?: (uid: string | null) => void;
 }
 
@@ -176,7 +177,7 @@ function BlokCard({
   onChange: (blok: Blok) => void;
   onRemove: () => void;
   renderAssetPicker?: (value: unknown, disabled: boolean, onValue: (v: unknown) => void) => React.ReactNode;
-  selection?: { uid: string; nonce: number } | null;
+  selection?: { uid: string; field?: string; nonce: number } | null;
   onHoverBlok?: (uid: string | null) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -191,19 +192,35 @@ function BlokCard({
   const uid = typeof blok._uid === "string" ? blok._uid : null;
 
   // Click-to-select: expand when the selected uid lives in this subtree;
-  // scroll + flash when this card IS the selection.
+  // scroll + flash when this card IS the selection; with a field, focus
+  // that field's input once the expansion has painted (retry loop — the
+  // wrapper may not exist until React commits the expanded subtree).
   useEffect(() => {
     if (selection == null) return;
     if (containsUid(blok, selection.uid)) setExpanded(true);
     if (uid === selection.uid) {
       cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       setFlash(true);
-      const timer = setTimeout(() => setFlash(false), 1600);
-      return () => clearTimeout(timer);
+      const timers: ReturnType<typeof setTimeout>[] = [setTimeout(() => setFlash(false), 1600)];
+      const field = selection.field;
+      if (field !== undefined && FIELD_RE.test(field)) {
+        // field is regex-validated before entering the selector (P1)
+        const selector = `[data-testid="field-${field}"] input, [data-testid="field-${field}"] textarea, [data-testid="field-${field}"] select, [data-testid="field-${field}"] button`;
+        const tryFocus = (attempt: number) => {
+          const target = cardRef.current?.querySelector<HTMLElement>(selector);
+          if (target !== null && target !== undefined) {
+            target.focus({ preventScroll: true });
+          } else if (attempt < 5) {
+            timers.push(setTimeout(() => tryFocus(attempt + 1), 60));
+          }
+        };
+        timers.push(setTimeout(() => tryFocus(0), 30));
+      }
+      return () => timers.forEach(clearTimeout);
     }
     // blok is intentionally not a dependency: selection identity drives this
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection?.uid, selection?.nonce]);
+  }, [selection?.uid, selection?.field, selection?.nonce]);
   // first text-ish value as the card summary (own-property reads, S14)
   const summary = type?.schema
     .filter((f) => f.type === "text" || f.type === "textarea")
