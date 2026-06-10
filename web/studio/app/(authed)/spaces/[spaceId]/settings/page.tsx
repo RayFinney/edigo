@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MembersTab } from "@/components/settings/members-tab";
+import { PreviewTab } from "@/components/settings/preview-tab";
 import { RemoteHooksTab } from "@/components/settings/remote-hooks-tab";
 import { RolesTab } from "@/components/settings/roles-tab";
 import { TokensTab } from "@/components/settings/tokens-tab";
@@ -14,14 +15,18 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="mb-4 text-xl font-semibold">Settings</h1>
-      <Tabs defaultValue="tokens">
+      <Tabs defaultValue="preview">
         <TabsList>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
           <TabsTrigger value="tokens">Tokens</TabsTrigger>
           <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
           <TabsTrigger value="remote-hooks">Remote hooks</TabsTrigger>
           <TabsTrigger value="roles">Roles</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
         </TabsList>
+        <TabsContent value="preview">
+          <PreviewTab spaceId={spaceId} />
+        </TabsContent>
         <TabsContent value="tokens">
           <TokensTab spaceId={spaceId} />
         </TabsContent>

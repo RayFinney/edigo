@@ -1,11 +1,18 @@
 // DTO shapes from the management API (docs/api/management.md).
 
+export interface PreviewTarget {
+  name: string;
+  prefix: string;
+  template: string; // http(s) URL containing {slug}
+}
+
 export interface Space {
   id: string;
   name: string;
   slug: string;
   default_language: string;
   languages: string[];
+  preview_targets: PreviewTarget[];
   created_at: string;
   updated_at: string;
 }
