@@ -26,6 +26,7 @@ type Principal struct {
 	ID   string // token id or user id
 
 	// user-kind fields
+	Email        string // display identity (edit-lock banners); never used for authz
 	SessionID    string
 	CSRFToken    string
 	CookieAuthed bool // true when established from the session cookie (U11)

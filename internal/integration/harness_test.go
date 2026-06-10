@@ -25,6 +25,7 @@ import (
 	"github.com/sunzinet/edigo/internal/domain"
 
 	"github.com/sunzinet/edigo/internal/adapters/bus"
+	editlockadapter "github.com/sunzinet/edigo/internal/adapters/editlock"
 	"github.com/sunzinet/edigo/internal/adapters/hooks"
 	"github.com/sunzinet/edigo/internal/adapters/hooks/examples"
 	"github.com/sunzinet/edigo/internal/adapters/httpapi"
@@ -40,6 +41,7 @@ import (
 	"github.com/sunzinet/edigo/internal/app/auth"
 	appct "github.com/sunzinet/edigo/internal/app/contenttype"
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
+	"github.com/sunzinet/edigo/internal/app/editlock"
 	apprbac "github.com/sunzinet/edigo/internal/app/rbac"
 	appsession "github.com/sunzinet/edigo/internal/app/session"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
@@ -197,6 +199,8 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		Users:           userSvc,
 		RBAC:            rbacSvc,
 		Webhooks:        webhookSvc,
+		// short TTL so the lock-expiry test stays cheap
+		Locks:           editlock.NewService(editlockadapter.NewMemoryStore(), clock, 2*time.Second),
 		InsecureCookies: true, // httptest serves plain HTTP
 		NewRequestID:    idGen.NewID, MaxBodyBytes: 5 << 20,
 		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap

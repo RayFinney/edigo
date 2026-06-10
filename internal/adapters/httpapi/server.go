@@ -13,6 +13,7 @@ import (
 	appdelivery "github.com/sunzinet/edigo/internal/app/delivery"
 	apprbac "github.com/sunzinet/edigo/internal/app/rbac"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
+	appeditlock "github.com/sunzinet/edigo/internal/app/editlock"
 	appstory "github.com/sunzinet/edigo/internal/app/story"
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
 	appuser "github.com/sunzinet/edigo/internal/app/user"
@@ -43,6 +44,7 @@ type Deps struct {
 	Users         *appuser.Service
 	RBAC          *apprbac.Service
 	Webhooks      *appwebhook.Service
+	Locks         *appeditlock.Service
 	// InsecureCookies drops the Secure cookie flag (plain-HTTP dev only).
 	InsecureCookies bool
 	NewRequestID    func() string
@@ -103,6 +105,11 @@ func New(d Deps) http.Handler {
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions", g.space(rbac.ContentRead, sth.listVersions))
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}", g.space(rbac.ContentRead, sth.getVersion))
 	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}/restore", g.space(rbac.ContentWrite, sth.restore))
+
+	lh := &lockHandlers{locks: d.Locks, stories: d.Stories, log: d.Log}
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/stories/{storyId}/lock", g.space(rbac.ContentWrite, lh.acquire))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/stories/{storyId}/lock", g.space(rbac.ContentRead, lh.get))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/stories/{storyId}/lock", g.space(rbac.ContentWrite, lh.release))
 
 	ah := &assetHandlers{svc: d.Assets, maxAssetBytes: d.MaxAssetBytes, log: d.Log}
 	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/assets", g.space(rbac.AssetsWrite, ah.upload))

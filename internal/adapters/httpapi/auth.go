@@ -62,7 +62,7 @@ func withAuth(a Authenticator, sessions SessionValidator, log logger, next http.
 				return
 			}
 			p = authz.Principal{
-				Kind: authz.KindUser, ID: u.ID, SessionID: sess.ID,
+				Kind: authz.KindUser, ID: u.ID, Email: u.Email, SessionID: sess.ID,
 				CSRFToken: sess.CSRFToken, CookieAuthed: true, IsAdmin: u.IsAdmin,
 			}
 		} else {
