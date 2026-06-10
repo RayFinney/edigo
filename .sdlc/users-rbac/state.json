@@ -1,0 +1,12 @@
+{
+  "feature": "users-rbac",
+  "description": "User accounts (argon2id), cookie sessions + CSRF, per-space roles with subtree/content-type scoped permissions, memberships, actor attribution (closes T22)",
+  "phase": "security",
+  "created_at": "2026-06-10T00:00:00Z",
+  "updated_at": "2026-06-10T00:00:00Z",
+  "linear": { "team": null, "project_id": null, "issues": [] },
+  "po": { "status": "complete", "requirements_file": "requirements.md", "context_file": "tasks/00-context.md", "task_files": ["tasks/01-domain-and-migration.md", "tasks/02-user-session-usecases.md", "tasks/03-principal-authz.md", "tasks/04-management-endpoints.md", "tasks/05-enforcement.md", "tasks/06-actor-attribution.md", "tasks/07-integration-matrix.md", "tasks/08-docs.md"] },
+  "security": { "status": "pending", "review_file": null, "constraints": [], "cleared": false },
+  "dev": { "status": "pending", "tasks_completed": [], "files_created": [], "files_modified": [], "blocked_on": null },
+  "qa": { "status": "pending", "report_file": null, "unit_tests": { "pass": 0, "fail": 0 }, "e2e_tests": { "pass": 0, "fail": 0 }, "iterations": 0 }
+}
