@@ -16,6 +16,7 @@ import (
 	appstory "github.com/sunzinet/edigo/internal/app/story"
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
 	appuser "github.com/sunzinet/edigo/internal/app/user"
+	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
 )
 
 // Pinger is what the health endpoint needs from the database.
@@ -41,6 +42,7 @@ type Deps struct {
 	Memberships   MembershipLister
 	Users         *appuser.Service
 	RBAC          *apprbac.Service
+	Webhooks      *appwebhook.Service
 	// InsecureCookies drops the Secure cookie flag (plain-HTTP dev only).
 	InsecureCookies bool
 	NewRequestID    func() string
@@ -134,6 +136,20 @@ func New(d Deps) http.Handler {
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.get))
 	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.update))
 	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/roles/{roleId}", g.space(rbac.SpaceManage, rh.delete))
+
+	wh := &webhookHandlers{svc: d.Webhooks, log: d.Log}
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/webhooks", g.space(rbac.SpaceManage, wh.create))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/webhooks", g.space(rbac.SpaceManage, wh.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}", g.space(rbac.SpaceManage, wh.get))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}", g.space(rbac.SpaceManage, wh.update))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}", g.space(rbac.SpaceManage, wh.delete))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}/deliveries", g.space(rbac.SpaceManage, wh.listDeliveries))
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver", g.space(rbac.SpaceManage, wh.redeliver))
+
+	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/remote-hooks", g.space(rbac.SpaceManage, wh.createRemote))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/remote-hooks", g.space(rbac.SpaceManage, wh.listRemote))
+	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}/remote-hooks/{hookId}", g.space(rbac.SpaceManage, wh.updateRemote))
+	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/remote-hooks/{hookId}", g.space(rbac.SpaceManage, wh.deleteRemote))
 
 	mh := &memberHandlers{svc: d.RBAC, log: d.Log}
 	mgmt.HandleFunc("POST /mgmt/v1/spaces/{spaceId}/members", g.space(rbac.SpaceManage, mh.add))

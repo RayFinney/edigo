@@ -44,6 +44,7 @@ import (
 	appstory "github.com/sunzinet/edigo/internal/app/story"
 	apptoken "github.com/sunzinet/edigo/internal/app/token"
 	appuser "github.com/sunzinet/edigo/internal/app/user"
+	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
 )
 
 const rootToken = "integration-root-token-0123456789abcdef"
@@ -134,6 +135,10 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	roleRepo := postgres.NewRoleRepo(tm)
 	memberRepo := postgres.NewMembershipRepo(tm)
 	rbacSvc := apprbac.NewService(roleRepo, memberRepo, userRepo.Exists, tm, clock, idGen, outbox, hookReg)
+	webhookRepo := postgres.NewWebhookRepo(tm)
+	remoteHookRepo := postgres.NewRemoteHookRepo(tm)
+	// allowHTTP=true: integration receivers are local httptest servers
+	webhookSvc := appwebhook.NewService(webhookRepo, webhookRepo, remoteHookRepo, tm, clock, idGen, outbox, hookReg, rand.Reader, true)
 
 	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
 	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
@@ -172,6 +177,7 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		Memberships:     memberRepo,
 		Users:           userSvc,
 		RBAC:            rbacSvc,
+		Webhooks:        webhookSvc,
 		InsecureCookies: true, // httptest serves plain HTTP
 		NewRequestID:    idGen.NewID, MaxBodyBytes: 5 << 20,
 		MaxAssetBytes: 256 << 10, // small cap so oversize tests stay cheap

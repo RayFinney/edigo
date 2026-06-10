@@ -36,12 +36,17 @@ func (r *SpaceRepo) Update(ctx context.Context, s space.Space) error {
 }
 
 func (r *SpaceRepo) Delete(ctx context.Context, id string) error {
-	// memberships and roles go first (RESTRICT FKs); same tx as the caller.
-	if _, err := r.tm.DB(ctx).Exec(ctx, `DELETE FROM memberships WHERE space_id = $1`, id); err != nil {
-		return mapError(err)
-	}
-	if _, err := r.tm.DB(ctx).Exec(ctx, `DELETE FROM roles WHERE space_id = $1`, id); err != nil {
-		return mapError(err)
+	// memberships, roles, webhooks, remote hooks go first (RESTRICT FKs);
+	// same tx as the caller. Deliveries cascade off subscriptions.
+	for _, q := range []string{
+		`DELETE FROM memberships WHERE space_id = $1`,
+		`DELETE FROM roles WHERE space_id = $1`,
+		`DELETE FROM webhook_subscriptions WHERE space_id = $1`,
+		`DELETE FROM remote_hooks WHERE space_id = $1`,
+	} {
+		if _, err := r.tm.DB(ctx).Exec(ctx, q, id); err != nil {
+			return mapError(err)
+		}
 	}
 	tag, err := r.tm.DB(ctx).Exec(ctx, `DELETE FROM spaces WHERE id = $1`, id)
 	if err != nil {
