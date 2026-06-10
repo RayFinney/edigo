@@ -37,6 +37,28 @@ When unset, raw asset delivery works and transform requests return `501`. Settin
 | `EDIGO_IMGPROXY_KEY` 🔒 | Hex, ≥16 bytes decoded. Generate: 32 random bytes hex (`openssl rand -hex 32`). Must equal imgproxy's `IMGPROXY_KEY` |
 | `EDIGO_IMGPROXY_SALT` 🔒 | Same format; must equal imgproxy's `IMGPROXY_SALT` |
 
+## Rate limiting
+
+In-memory token buckets per principal (token / user / client IP). Per-instance — front with a CDN/WAF for distributed limiting.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `EDIGO_RATE_LIMIT_RPS` | `50` | Sustained requests/second per principal; `0` disables |
+| `EDIGO_RATE_LIMIT_BURST` | `100` | Bucket size (instantaneous burst); clamped to ≥ RPS |
+
+Limited requests get `429 {"error":"rate_limited"}` + `Retry-After: 1`.
+
+## Retention janitor
+
+Hourly background pruning of operational tables. `0` disables any knob (it never means "delete now"). **Publish versions are never pruned.**
+
+| Variable | Default | Notes |
+|---|---|---|
+| `EDIGO_JANITOR_INTERVAL_MINUTES` | `60` | `0` disables the janitor entirely |
+| `EDIGO_JANITOR_OUTBOX_DAYS` | `7` | Purge **dispatched** outbox rows older than this |
+| `EDIGO_JANITOR_DELIVERY_DAYS` | `30` | Purge **delivered/dead** webhook delivery rows older than this |
+| `EDIGO_JANITOR_KEEP_SAVES` | `50` | Keep the newest N `save` versions per story (autosave growth) |
+
 ## Deployment posture
 
 - **Terminate TLS in front of edigo** — the binary serves plain HTTP and bearer tokens must not transit unencrypted networks.

@@ -1,8 +1,19 @@
 # Getting started
 
+## The fast path: the full stack in containers
+
+```powershell
+$env:EDIGO_ROOT_TOKEN = "<32+ random characters>"
+docker compose -f docker-compose.yml -f docker-compose.full.yml up -d --build
+node scripts/bootstrap.mjs
+docker compose -f docker-compose.yml -f docker-compose.full.yml up -d demo
+```
+
+That's CMS (8080) + demo site (3000) + docs (3001) + studio (3002), seeded and ready — details and the production checklist live in [deployment](deployment.md). The rest of this page is the **development setup** (Go on the host, infra in containers).
+
 ## Prerequisites
 
-Go ≥ 1.25, Docker (Postgres, MinIO, imgproxy).
+Go ≥ 1.25, Node ≥ 20 + pnpm 9, Docker (Postgres, MinIO, imgproxy).
 
 ## 1. Start the infrastructure
 
@@ -10,7 +21,7 @@ Go ≥ 1.25, Docker (Postgres, MinIO, imgproxy).
 docker compose up -d
 ```
 
-This brings up Postgres (5432), MinIO (127.0.0.1:9000, console 9001) and imgproxy (compose-internal; the dev override publishes it on 127.0.0.1:8081).
+This brings up Postgres (127.0.0.1:5432), MinIO (127.0.0.1:9000, console 9001) and imgproxy (compose-internal; the dev override publishes it on 127.0.0.1:8081).
 
 ## 2. Configure and run edigo
 

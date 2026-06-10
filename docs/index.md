@@ -38,6 +38,7 @@ Hexagonal — a pure domain core, use cases behind ports, adapters at the edge. 
 ## Reading guide
 
 - [Getting started](getting-started.md) — running stack in five minutes
+- [Deployment](deployment.md) — full compose stack, bootstrap, production checklist
 - [Configuration](configuration.md) — every environment variable
 - [Content model](content-model.md) — spaces, types, stories, publishing
 - [Internationalization](i18n.md) — field-level translation

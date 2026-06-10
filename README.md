@@ -1,26 +1,19 @@
 # edigo
 
-Open, self-hostable headless CMS (Storyblok-style). Go backend, hexagonal architecture, Postgres + S3, event-driven extension points, field-level i18n, image optimization on delivery.
+Open, self-hostable headless CMS (Storyblok-style), v1. Go backend (hexagonal, Postgres + S3), **visual editor** with live preview and click-to-edit, studio management UI, field-level i18n, image optimization on delivery (WebP/AVIF + resize via query params), signed webhooks + a Node plugin runtime, per-principal rate limiting, retention janitor.
 
-**Full documentation lives in [`docs/`](docs/index.md)** — getting started, configuration, content model, API references, i18n, assets, extending.
+**Full documentation lives in [`docs/`](docs/index.md)** — getting started, deployment, configuration, content model, APIs (incl. OpenAPI), studio + visual editor guides, SDKs, extending.
 
-## Quickstart
-
-```sh
-docker compose up -d
-```
+## Quickstart (full stack)
 
 ```powershell
-$env:EDIGO_DATABASE_URL  = "postgres://edigo:edigo@localhost:5432/edigo?sslmode=disable"
-$env:EDIGO_ROOT_TOKEN    = "change-me-to-a-long-random-value-min32"
-$env:EDIGO_S3_ENDPOINT   = "localhost:9000"
-$env:EDIGO_S3_ACCESS_KEY = "edigo"
-$env:EDIGO_S3_SECRET_KEY = "edigo-dev-secret"
-$env:EDIGO_S3_BUCKET     = "edigo-assets"
-go run ./cmd/edigo
+$env:EDIGO_ROOT_TOKEN = "<32+ random characters>"
+docker compose -f docker-compose.yml -f docker-compose.full.yml up -d --build
+node scripts/bootstrap.mjs
+docker compose -f docker-compose.yml -f docker-compose.full.yml up -d demo
 ```
 
-`GET /healthz` → `{"status":"ok"}`. Continue with [getting started](docs/getting-started.md).
+Demo site http://localhost:3000 · docs http://localhost:3001 · studio http://localhost:3002. Dev setup (Go on the host): [getting started](docs/getting-started.md); production: [deployment](docs/deployment.md).
 
 ## Tests
 
