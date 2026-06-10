@@ -6,6 +6,8 @@ Base: `/mgmt/v1`. Auth, one of:
 
 Bodies are JSON (cap: `EDIGO_MAX_BODY_BYTES`) except the asset upload. Errors are `{"error": "...", "details": {field: message}?}` with 401/403/404/409/413/422/429/5xx semantics. Route guards: per-route RBAC actions listed in the enforcement matrix.
 
+Machine-readable: [OpenAPI](openapi.yaml) / browse at /api/openapi on the docs site.
+
 ## Authentication (sessions)
 
 | Method & path | Body | Notes |

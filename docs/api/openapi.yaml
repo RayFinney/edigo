@@ -1,0 +1,1959 @@
+openapi: 3.0.3
+info:
+  title: edigo API
+  version: 1.0.0
+  description: |
+    Machine-readable description of the edigo Management API (`/mgmt/v1`) and
+    Delivery API (`/cdn/v1`). The spec assumes same-origin deployment (the API
+    is served on the same host, typically behind a reverse proxy).
+
+    Errors are `{"error": "...", "details": {field: message}?}`. All routes are
+    rate limited per principal (per IP for unauthenticated routes); exceeding
+    the limit yields 429 with a `Retry-After` header.
+servers:
+  - url: /
+    description: Same origin (reverse-proxy / direct) deployment.
+security:
+  - bearerToken: []
+  - cookieAuth: []
+tags:
+  - name: Health
+  - name: Auth
+    description: Session login/logout and the current principal.
+  - name: Users
+    description: Instance-level user management (root token or instance admin).
+  - name: Spaces
+  - name: Tokens
+  - name: Content types
+  - name: Stories
+    description: Drafts, publishing, moves, versions.
+  - name: Locks
+    description: Cooperative edit locks on stories (user principals only).
+  - name: Assets
+  - name: Asset folders
+  - name: Roles
+  - name: Members
+  - name: Webhooks
+  - name: Remote hooks
+  - name: Delivery
+    description: Read-only Delivery API; the space is inferred from the token.
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Liveness/readiness check (database ping)
+      security: []
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+        "503":
+          description: Database unreachable
+
+  # ── Auth ────────────────────────────────────────────────────────────────
+  /mgmt/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      description: >
+        The only unauthenticated management route. Throttled per IP and per
+        credential (429). Sets the `edigo_session` cookie and returns the CSRF
+        token to send as `X-CSRF-Token` on subsequent mutations.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password, example: YOUR_PASSWORD }
+      responses:
+        "200":
+          description: Session created (cookie set)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  csrf_token: { type: string, example: YOUR_CSRF_TOKEN }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user, memberships and CSRF token
+      responses:
+        "200":
+          description: Current principal (user principals only)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  memberships:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        space_id: { type: string }
+                        role_id: { type: string }
+                        role_name: { type: string }
+                  csrf_token: { type: string, example: YOUR_CSRF_TOKEN }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/auth/password:
+    put:
+      tags: [Auth]
+      summary: Change own password (invalidates all other sessions)
+      description: Cookie + CSRF only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password }
+      responses:
+        "204": { description: Password changed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Delete the session and clear the cookie
+      description: Cookie + CSRF only.
+      responses:
+        "204": { description: Logged out }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Users ───────────────────────────────────────────────────────────────
+  /mgmt/v1/users:
+    post:
+      tags: [Users]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name, password]
+              properties:
+                email: { type: string, format: email }
+                name: { type: string }
+                password: { type: string, format: password, example: YOUR_PASSWORD }
+                is_admin: { type: boolean }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Users]
+      summary: List users (paginated)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/users/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Users]
+      summary: Get a user
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Users]
+      summary: Update a user (the only place `is_admin` is settable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                name: { type: string }
+                is_admin: { type: boolean }
+                disabled: { type: boolean }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Users]
+      summary: Delete a user (sessions and memberships cascade)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/users/{userId}/password:
+    put:
+      tags: [Users]
+      summary: Set a user's password (kills all of the user's sessions)
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password, example: YOUR_PASSWORD }
+      responses:
+        "204": { description: Password set }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Spaces ──────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces:
+    post:
+      tags: [Spaces]
+      summary: Create a space (root token only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, default_language, languages]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+                default_language: { type: string, example: en }
+                languages:
+                  type: array
+                  items: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Space" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Spaces]
+      summary: List spaces (principal-scoped)
+      description: >
+        Principal-scoped — root and instance-admin users see all spaces;
+        member users see only their membership spaces; machine tokens get 403.
+      responses:
+        "200":
+          description: Spaces visible to the principal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spaces:
+                    type: array
+                    items: { $ref: "#/components/schemas/Space" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    get:
+      tags: [Spaces]
+      summary: Get a space
+      responses:
+        "200":
+          description: Space
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Space" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Spaces]
+      summary: Update a space (slug immutable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                default_language: { type: string }
+                languages:
+                  type: array
+                  items: { type: string }
+                preview_targets:
+                  type: array
+                  items: { $ref: "#/components/schemas/PreviewTarget" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Space" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Spaces]
+      summary: Delete a space (409 unless empty; cascades tokens)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Tokens ──────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/tokens:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Tokens]
+      summary: Create an API token (raw value returned exactly once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, grade]
+              properties:
+                name: { type: string }
+                grade: { type: string, enum: [management, delivery] }
+                published_only: { type: boolean }
+      responses:
+        "201":
+          description: Created — `token` is shown exactly once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Tokens]
+      summary: List tokens (never returns raw values or hashes)
+      responses:
+        "200":
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens:
+                    type: array
+                    items: { $ref: "#/components/schemas/Token" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/tokens/{tokenId}:
+    delete:
+      tags: [Tokens]
+      summary: Revoke a token (effective on the next request)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - name: tokenId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Content types ───────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/content-types:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Content types]
+      summary: Create a content type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, kind, schema]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+                kind: { type: string, enum: [root, nestable] }
+                schema:
+                  type: array
+                  items: { $ref: "#/components/schemas/Field" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Content types]
+      summary: List content types
+      responses:
+        "200":
+          description: Content types
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content_types:
+                    type: array
+                    items: { $ref: "#/components/schemas/ContentType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/content-types/{typeId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - name: typeId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Content types]
+      summary: Get a content type
+      responses:
+        "200":
+          description: Content type
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Content types]
+      summary: Update a content type (slug/kind immutable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                schema:
+                  type: array
+                  items: { $ref: "#/components/schemas/Field" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentType" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Content types]
+      summary: Delete a content type (409 while stories use it)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Stories ─────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/stories:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Stories]
+      summary: Create a story or folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+                parent_id: { type: string, nullable: true }
+                is_folder: { type: boolean }
+                content_type_id: { type: string, nullable: true }
+                position: { type: integer }
+                content:
+                  type: object
+                  additionalProperties: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Stories]
+      summary: List stories (paginated)
+      parameters:
+        - name: folder
+          in: query
+          description: "`root` or a folder story id"
+          schema: { type: string }
+        - name: content_type
+          in: query
+          description: Content type id filter
+          schema: { type: string }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated stories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Story" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - $ref: "#/components/parameters/StoryId"
+    get:
+      tags: [Stories]
+      summary: Get a story
+      responses:
+        "200":
+          description: Story
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Stories]
+      summary: Save a draft (name and content)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                content:
+                  type: object
+                  additionalProperties: true
+      responses:
+        "200":
+          description: Updated draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Stories]
+      summary: Soft-delete a story (folders must be empty)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/move:
+    put:
+      tags: [Stories]
+      summary: Move a story to a new parent/position
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_id: { type: string, nullable: true }
+                position: { type: integer }
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/publish:
+    put:
+      tags: [Stories]
+      summary: Publish a story (full validation; folders 422)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/unpublish:
+    put:
+      tags: [Stories]
+      summary: Unpublish a story
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+      responses:
+        "200":
+          description: Unpublished
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions:
+    get:
+      tags: [Stories]
+      summary: List versions (paginated; snapshots omitted)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated versions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items: { $ref: "#/components/schemas/Version" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}:
+    get:
+      tags: [Stories]
+      summary: Get a version (snapshot included)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+        - $ref: "#/components/parameters/VersionId"
+      responses:
+        "200":
+          description: Version with content snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/versions/{versionId}/restore:
+    post:
+      tags: [Stories]
+      summary: Restore a version as a new draft
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/StoryId"
+        - $ref: "#/components/parameters/VersionId"
+      responses:
+        "200":
+          description: Restored draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Story" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Locks ───────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/stories/{storyId}/lock:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - $ref: "#/components/parameters/StoryId"
+    put:
+      tags: [Locks]
+      summary: Acquire or refresh the edit lock
+      description: >
+        User principals only (machine tokens get 403). If another user holds
+        the lock, responds 409 with the current Lock (`mine: false`); pass
+        `{"force": true}` to take it over.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force: { type: boolean }
+      responses:
+        "200":
+          description: Lock held by the caller
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lock" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Locked by someone else — body is the current Lock
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lock" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Locks]
+      summary: Inspect the current lock
+      responses:
+        "200":
+          description: Current lock
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lock" }
+        "204": { description: No lock held }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Locks]
+      summary: Release own lock (no-op if not held)
+      responses:
+        "204": { description: Released }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Assets ──────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/assets:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Assets]
+      summary: Upload an asset (multipart)
+      description: >
+        Multipart form — optional `folder_id` part first, then the `file`
+        part. Capped by `EDIGO_MAX_ASSET_BYTES` (413 when exceeded).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                folder_id: { type: string }
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Uploaded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: File larger than the configured upload cap
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Assets]
+      summary: List assets (paginated)
+      parameters:
+        - name: folder
+          in: query
+          description: "`root` or a folder id"
+          schema: { type: string }
+        - name: content_type
+          in: query
+          description: "MIME prefix filter, e.g. `image/`"
+          schema: { type: string }
+        - name: search
+          in: query
+          description: Filename substring search
+          schema: { type: string }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated assets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assets:
+                    type: array
+                    items: { $ref: "#/components/schemas/Asset" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/assets/{assetId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - name: assetId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Assets]
+      summary: Get an asset
+      responses:
+        "200":
+          description: Asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Assets]
+      summary: Update asset metadata (filename, folder, alt texts)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filename: { type: string }
+                folder_id: { type: string, nullable: true }
+                alt:
+                  type: object
+                  additionalProperties: { type: string }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Assets]
+      summary: Soft-delete an asset
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Asset folders ───────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/asset-folders:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Asset folders]
+      summary: Create an asset folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                parent_id: { type: string, nullable: true }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetFolder" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Asset folders]
+      summary: List asset folders
+      responses:
+        "200":
+          description: Folders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folders:
+                    type: array
+                    items: { $ref: "#/components/schemas/AssetFolder" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/asset-folders/{folderId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - name: folderId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Asset folders]
+      summary: Rename/move an asset folder (cycles rejected)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                parent_id: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetFolder" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Asset folders]
+      summary: Delete an asset folder (409 unless empty)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Roles ───────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/roles:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Roles]
+      summary: Create a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, rules]
+              properties:
+                name: { type: string }
+                rules:
+                  type: array
+                  items: { $ref: "#/components/schemas/Rule" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Roles]
+      summary: List roles
+      responses:
+        "200":
+          description: Roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roles:
+                    type: array
+                    items: { $ref: "#/components/schemas/Role" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/roles/{roleId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - name: roleId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Roles]
+      summary: Get a role
+      responses:
+        "200":
+          description: Role
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Roles]
+      summary: Update a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                rules:
+                  type: array
+                  items: { $ref: "#/components/schemas/Rule" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Roles]
+      summary: Delete a role (409 while memberships use it)
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Members ─────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/members:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Members]
+      summary: Add a member (role must belong to this space)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, role_id]
+              properties:
+                user_id: { type: string }
+                role_id: { type: string }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Members]
+      summary: List members
+      responses:
+        "200":
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/members/{memberId}:
+    delete:
+      tags: [Members]
+      summary: Remove a member
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - name: memberId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Webhooks ────────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/webhooks:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Webhooks]
+      summary: Create a webhook (signing secret returned exactly once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url, event_types]
+              properties:
+                name: { type: string }
+                url: { type: string, format: uri }
+                event_types:
+                  type: array
+                  items: { type: string }
+      responses:
+        "201":
+          description: Created — `secret` is shown exactly once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Webhooks]
+      summary: List webhooks
+      responses:
+        "200":
+          description: Webhooks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  webhooks:
+                    type: array
+                    items: { $ref: "#/components/schemas/Webhook" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - $ref: "#/components/parameters/WebhookId"
+    get:
+      tags: [Webhooks]
+      summary: Get a webhook
+      responses:
+        "200":
+          description: Webhook
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Webhooks]
+      summary: Update a webhook (`rotate_secret` returns a fresh secret once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                url: { type: string, format: uri }
+                event_types:
+                  type: array
+                  items: { type: string }
+                disabled: { type: boolean }
+                rotate_secret: { type: boolean }
+      responses:
+        "200":
+          description: Updated; includes `secret` only when rotated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Webhooks]
+      summary: Delete a webhook
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}/deliveries:
+    get:
+      tags: [Webhooks]
+      summary: List deliveries (paginated; payload excluded)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/WebhookId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deliveries:
+                    type: array
+                    items: { $ref: "#/components/schemas/Delivery" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver:
+    post:
+      tags: [Webhooks]
+      summary: Re-deliver (resets a delivered/dead delivery row)
+      parameters:
+        - $ref: "#/components/parameters/SpaceId"
+        - $ref: "#/components/parameters/WebhookId"
+        - name: deliveryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Queued for redelivery }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Remote hooks ────────────────────────────────────────────────────────
+  /mgmt/v1/spaces/{spaceId}/remote-hooks:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+    post:
+      tags: [Remote hooks]
+      summary: Create a remote hook (secret once; max 5 enabled per point)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hook_point, url, failure_mode]
+              properties:
+                hook_point: { type: string }
+                url: { type: string, format: uri }
+                failure_mode: { type: string }
+                timeout_ms: { type: integer }
+                position: { type: integer }
+      responses:
+        "201":
+          description: Created — `secret` is shown exactly once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemoteHookCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    get:
+      tags: [Remote hooks]
+      summary: List remote hooks
+      responses:
+        "200":
+          description: Remote hooks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  remote_hooks:
+                    type: array
+                    items: { $ref: "#/components/schemas/RemoteHook" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /mgmt/v1/spaces/{spaceId}/remote-hooks/{hookId}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceId"
+      - name: hookId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Remote hooks]
+      summary: Update a remote hook (`rotate_secret` returns a fresh secret once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hook_point: { type: string }
+                url: { type: string, format: uri }
+                failure_mode: { type: string }
+                timeout_ms: { type: integer }
+                position: { type: integer }
+                disabled: { type: boolean }
+                rotate_secret: { type: boolean }
+      responses:
+        "200":
+          description: Updated; includes `secret` only when rotated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemoteHookCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Remote hooks]
+      summary: Delete a remote hook
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  # ── Delivery ────────────────────────────────────────────────────────────
+  /cdn/v1/stories:
+    get:
+      tags: [Delivery]
+      summary: List published/draft stories (space inferred from the token)
+      description: >
+        Requires a `delivery` or `management` token; the root token is
+        rejected. `published_only` delivery tokens cannot read drafts (403).
+        Folders are never returned.
+      security:
+        - bearerToken: []
+      parameters:
+        - $ref: "#/components/parameters/DeliveryVersion"
+        - $ref: "#/components/parameters/DeliveryLanguage"
+        - name: starts_with
+          in: query
+          description: Full-slug prefix filter
+          schema: { type: string }
+        - name: content_type
+          in: query
+          description: Content type slug filter
+          schema: { type: string }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Paginated stories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stories:
+                    type: array
+                    items: { $ref: "#/components/schemas/DeliveryStory" }
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /cdn/v1/stories/{fullSlug}:
+    get:
+      tags: [Delivery]
+      summary: Get a story by full slug
+      description: >
+        `version=published` serves the frozen published copy; stories without
+        a published version are 404. `language` resolves translatable fields
+        with fallback to the default language.
+      security:
+        - bearerToken: []
+      parameters:
+        - name: fullSlug
+          in: path
+          required: true
+          description: Full slug (may contain slashes)
+          schema: { type: string }
+        - $ref: "#/components/parameters/DeliveryVersion"
+        - $ref: "#/components/parameters/DeliveryLanguage"
+      responses:
+        "200":
+          description: Story
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  story: { $ref: "#/components/schemas/DeliveryStory" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /cdn/v1/assets/{assetId}/{filename}:
+    get:
+      tags: [Delivery]
+      summary: Serve an asset binary (public, no token)
+      description: >
+        Public route — no authentication. Long-lived immutable cache headers;
+        the filename must match exactly. Optional image-optimization query
+        parameters. HEAD is supported; range requests are not (v1).
+      security: []
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: filename
+          in: path
+          required: true
+          schema: { type: string }
+        - name: w
+          in: query
+          description: Target width in pixels
+          schema: { type: integer }
+        - name: h
+          in: query
+          description: Target height in pixels
+          schema: { type: integer }
+        - name: fit
+          in: query
+          description: Resize fit mode
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Quality (lossy formats)
+          schema: { type: integer }
+        - name: format
+          in: query
+          description: Output format negotiation (`auto`)
+          schema: { type: string }
+      responses:
+        "200":
+          description: Asset binary
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+components:
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: >
+        `Authorization: Bearer YOUR_TOKEN` — the root token, or a space token
+        (`management` grade for /mgmt, `management`/`delivery` for /cdn).
+        Machine principals bypass RBAC.
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: edigo_session
+      description: >
+        Session cookie set by `POST /mgmt/v1/auth/login`. RBAC applies per the
+        user's role. Every mutating request (POST/PUT/DELETE) authenticated by
+        cookie MUST also send the `X-CSRF-Token` header with the `csrf_token`
+        value returned by login or `GET /mgmt/v1/auth/me`.
+  parameters:
+    SpaceId:
+      name: spaceId
+      in: path
+      required: true
+      schema: { type: string }
+    StoryId:
+      name: storyId
+      in: path
+      required: true
+      schema: { type: string }
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: { type: string }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string }
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    DeliveryVersion:
+      name: version
+      in: query
+      description: Published (default) or draft content
+      schema: { type: string, enum: [published, draft], default: published }
+    DeliveryLanguage:
+      name: language
+      in: query
+      description: Language code; undeclared languages are 422
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Authenticated but not allowed (RBAC / principal kind / CSRF)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource does not exist (or is out of scope)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: State conflict (duplicate, in use, not empty)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UnprocessableEntity:
+      description: Validation failed; `details` maps fields to messages
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Rate limit exceeded for this principal/IP
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details:
+          type: object
+          additionalProperties: { type: string }
+          description: Field-level validation messages (422)
+    PreviewTarget:
+      type: object
+      properties:
+        name: { type: string }
+        prefix: { type: string }
+        template: { type: string }
+    Space:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        default_language: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        preview_targets:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewTarget" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+        is_admin: { type: boolean }
+        disabled: { type: boolean }
+    Field:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        required: { type: boolean }
+        translatable: { type: boolean }
+        default:
+          description: Default value (type depends on the field type)
+        options:
+          type: array
+          items: { type: string }
+        blok_whitelist:
+          type: array
+          items: { type: string }
+    ContentType:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        kind: { type: string, enum: [root, nestable] }
+        schema:
+          type: array
+          items: { $ref: "#/components/schemas/Field" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Story:
+      type: object
+      properties:
+        id: { type: string }
+        uuid: { type: string }
+        space_id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        full_slug: { type: string }
+        parent_id: { type: string, nullable: true }
+        is_folder: { type: boolean }
+        content_type_id: { type: string, nullable: true }
+        position: { type: integer }
+        content:
+          type: object
+          additionalProperties: true
+        published_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DeliveryStory:
+      type: object
+      properties:
+        uuid: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        full_slug: { type: string }
+        content_type: { type: string }
+        published_at: { type: string, format: date-time, nullable: true }
+        content:
+          type: object
+          additionalProperties: true
+    Version:
+      type: object
+      properties:
+        id: { type: string }
+        story_id: { type: string }
+        action: { type: string }
+        content:
+          type: object
+          additionalProperties: true
+          description: Snapshot; omitted in list responses
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    Lock:
+      type: object
+      properties:
+        locked_by:
+          type: object
+          properties:
+            id: { type: string }
+            email: { type: string }
+        expires_at: { type: string, format: date-time }
+        mine: { type: boolean }
+    Asset:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        folder_id: { type: string, nullable: true }
+        filename: { type: string }
+        content_type: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        alt:
+          type: object
+          additionalProperties: { type: string }
+        url: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AssetFolder:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        parent_id: { type: string, nullable: true }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Token:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        name: { type: string }
+        grade: { type: string, enum: [management, delivery] }
+        published_only: { type: boolean }
+        created_at: { type: string, format: date-time }
+    TokenCreated:
+      allOf:
+        - $ref: "#/components/schemas/Token"
+        - type: object
+          properties:
+            token:
+              type: string
+              description: Raw token — shown exactly once
+              example: YOUR_TOKEN
+    Webhook:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        name: { type: string }
+        url: { type: string, format: uri }
+        event_types:
+          type: array
+          items: { type: string }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WebhookCreated:
+      allOf:
+        - $ref: "#/components/schemas/Webhook"
+        - type: object
+          properties:
+            secret:
+              type: string
+              description: Signing secret — shown exactly once (create/rotate)
+              example: YOUR_WEBHOOK_SECRET
+    Delivery:
+      type: object
+      description: Webhook delivery attempt (payload excluded)
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        event_type: { type: string }
+        status: { type: string }
+        attempts: { type: integer }
+        next_attempt_at: { type: string, format: date-time }
+        last_error: { type: string }
+        response_status: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RemoteHook:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        hook_point: { type: string }
+        url: { type: string, format: uri }
+        timeout_ms: { type: integer }
+        failure_mode: { type: string }
+        position: { type: integer }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RemoteHookCreated:
+      allOf:
+        - $ref: "#/components/schemas/RemoteHook"
+        - type: object
+          properties:
+            secret:
+              type: string
+              description: Signing secret — shown exactly once (create/rotate)
+              example: YOUR_HOOK_SECRET
+    Rule:
+      type: object
+      required: [actions]
+      properties:
+        actions:
+          type: array
+          items: { type: string }
+        path_prefix: { type: string }
+        content_types:
+          type: array
+          items: { type: string }
+    Role:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        name: { type: string }
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/Rule" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Member:
+      type: object
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        user_email: { type: string }
+        user_name: { type: string }
+        role_id: { type: string }
+        role_name: { type: string }
+        created_at: { type: string, format: date-time }

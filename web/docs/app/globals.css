@@ -164,6 +164,68 @@ body {
   color: var(--muted);
 }
 
+/* OpenAPI reference page */
+.spec-version {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.op-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.op {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.op code {
+  white-space: nowrap;
+}
+
+.op-summary {
+  color: var(--muted);
+}
+
+.method {
+  flex-shrink: 0;
+  width: 62px;
+  text-align: center;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 2px 0;
+  color: #ffffff;
+}
+
+.method-get {
+  background: #2563eb;
+}
+
+.method-post {
+  background: #16a34a;
+}
+
+.method-put {
+  background: #d97706;
+}
+
+.method-patch {
+  background: #7c3aed;
+}
+
+.method-delete {
+  background: #dc2626;
+}
+
 @media (max-width: 760px) {
   .shell {
     flex-direction: column;

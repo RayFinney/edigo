@@ -2,6 +2,8 @@
 
 The read side, built for consuming frontends.
 
+Machine-readable: [OpenAPI](openapi.yaml) / browse at /api/openapi on the docs site.
+
 ## Stories — `/cdn/v1/stories` (token required)
 
 Auth: a `delivery` or `management` token; **the space is inferred from the token** (no space in the path). `published_only` delivery tokens cannot read drafts (403). The root token is rejected here (it carries no space).

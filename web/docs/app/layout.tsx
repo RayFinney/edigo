@@ -34,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {p.title}
                 </Link>
               ))}
+              <Link href="/api/openapi">OpenAPI reference</Link>
             </nav>
           </aside>
           <main className="content">{children}</main>
