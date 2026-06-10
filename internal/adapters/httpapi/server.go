@@ -75,7 +75,7 @@ func New(d Deps) http.Handler {
 	th := &tokenHandlers{svc: d.Tokens, log: d.Log}
 
 	mgmt.HandleFunc("POST /mgmt/v1/spaces", g.requireRoot(sh.create))
-	mgmt.HandleFunc("GET /mgmt/v1/spaces", g.requireRoot(sh.list))
+	mgmt.HandleFunc("GET /mgmt/v1/spaces", sh.list) // principal-scoped inside the handler (S18)
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}", g.spaceMember(sh.get))
 	mgmt.HandleFunc("PUT /mgmt/v1/spaces/{spaceId}", g.space(rbac.SpaceManage, sh.update))
 	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}", g.space(rbac.SpaceManage, sh.delete))

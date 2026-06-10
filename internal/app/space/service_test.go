@@ -51,6 +51,8 @@ func (r *fakeRepo) Get(_ context.Context, id string) (space.Space, error) {
 
 func (r *fakeRepo) List(context.Context) ([]space.Space, error) { return nil, nil }
 
+func (r *fakeRepo) ListForUser(context.Context, string) ([]space.Space, error) { return nil, nil }
+
 func (r *fakeRepo) CountContent(context.Context, string) (int, error) { return r.content, nil }
 
 func newSvc(repo *fakeRepo, hooks *apptest.Hooks, outbox *apptest.Outbox) *Service {

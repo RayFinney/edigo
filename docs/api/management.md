@@ -47,12 +47,12 @@ Details: [webhooks & plugins](../webhooks-and-plugins.md).
 | `POST /spaces/{id}/members` | `{user_id, role_id}` — role must belong to this space |
 | `GET /spaces/{id}/members` · `DELETE …/{memberId}` | |
 
-## Spaces (root token only for create/list)
+## Spaces (root token only for create)
 
 | Method & path | Body | Notes |
 |---|---|---|
 | `POST /spaces` | `{name, slug, default_language, languages[]}` | 201 |
-| `GET /spaces` | — | root only |
+| `GET /spaces` | — | principal-scoped: root and instance-admin users see all spaces; member users see their membership spaces; machine tokens get 403 |
 | `GET /spaces/{spaceId}` | — | |
 | `PUT /spaces/{spaceId}` | `{name, default_language, languages[]}` | slug immutable |
 | `DELETE /spaces/{spaceId}` | — | 409 unless empty; cascades tokens |

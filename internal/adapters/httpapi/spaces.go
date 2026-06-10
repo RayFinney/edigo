@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/sunzinet/edigo/internal/app/authz"
 	appspace "github.com/sunzinet/edigo/internal/app/space"
+	"github.com/sunzinet/edigo/internal/domain"
 	"github.com/sunzinet/edigo/internal/domain/space"
 )
 
@@ -83,8 +85,24 @@ func (h *spaceHandlers) get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toSpaceDTO(sp))
 }
 
+// list is principal-scoped (S18): root and instance admins see every space,
+// member users see their member spaces, machine tokens are refused.
 func (h *spaceHandlers) list(w http.ResponseWriter, r *http.Request) {
-	sps, err := h.svc.List(r.Context())
+	var (
+		sps []space.Space
+		err error
+	)
+	switch p := authz.PrincipalFrom(r.Context()); {
+	case p.Kind == authz.KindRoot:
+		sps, err = h.svc.List(r.Context())
+	case p.Kind == authz.KindUser && p.IsAdmin:
+		sps, err = h.svc.List(r.Context())
+	case p.Kind == authz.KindUser:
+		sps, err = h.svc.ListForUser(r.Context(), p.ID)
+	default:
+		writeError(w, r, h.log, domain.ErrForbidden)
+		return
+	}
 	if err != nil {
 		writeError(w, r, h.log, err)
 		return

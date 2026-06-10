@@ -89,6 +89,30 @@ func (r *SpaceRepo) List(ctx context.Context) ([]space.Space, error) {
 	return out, rows.Err()
 }
 
+// ListForUser returns the spaces the user is a member of (S18: INNER JOIN —
+// no membership row, no space).
+func (r *SpaceRepo) ListForUser(ctx context.Context, userID string) ([]space.Space, error) {
+	rows, err := r.tm.DB(ctx).Query(ctx, `
+		SELECT s.id, s.name, s.slug, s.default_language, s.languages, s.created_at, s.updated_at
+		FROM spaces s
+		JOIN memberships m ON m.space_id = s.id
+		WHERE m.user_id = $1
+		ORDER BY s.name`, userID)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	defer rows.Close()
+	var out []space.Space
+	for rows.Next() {
+		var s space.Space
+		if err := rows.Scan(&s.ID, &s.Name, &s.Slug, &s.DefaultLanguage, &s.Languages, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, mapError(err)
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
 // CountContent reports content types + stories in the space. The content
 // tables land in tasks 03/04; the queries are written against them already
 // so space deletion is guarded from the moment they exist.

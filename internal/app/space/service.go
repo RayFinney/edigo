@@ -16,6 +16,7 @@ type Repo interface {
 	Delete(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (space.Space, error)
 	List(ctx context.Context) ([]space.Space, error)
+	ListForUser(ctx context.Context, userID string) ([]space.Space, error)
 	// CountContent reports content types + stories in the space; deleting a
 	// non-empty space is forbidden.
 	CountContent(ctx context.Context, id string) (int, error)
@@ -158,4 +159,8 @@ func (s *Service) Get(ctx context.Context, id string) (space.Space, error) {
 
 func (s *Service) List(ctx context.Context) ([]space.Space, error) {
 	return s.repo.List(ctx)
+}
+
+func (s *Service) ListForUser(ctx context.Context, userID string) ([]space.Space, error) {
+	return s.repo.ListForUser(ctx, userID)
 }
