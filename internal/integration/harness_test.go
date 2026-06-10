@@ -30,6 +30,7 @@ import (
 	"github.com/sunzinet/edigo/internal/adapters/httpapi"
 	"github.com/sunzinet/edigo/internal/adapters/imgproxy"
 	"github.com/sunzinet/edigo/internal/adapters/postgres"
+	"github.com/sunzinet/edigo/internal/adapters/remotehooks"
 	"github.com/sunzinet/edigo/internal/adapters/s3"
 	"github.com/sunzinet/edigo/internal/adapters/system"
 	"github.com/sunzinet/edigo/internal/adapters/webhookworker"
@@ -47,6 +48,7 @@ import (
 	appuser "github.com/sunzinet/edigo/internal/app/user"
 	appwebhook "github.com/sunzinet/edigo/internal/app/webhook"
 	"github.com/sunzinet/edigo/internal/domain/event"
+	webhookdomain "github.com/sunzinet/edigo/internal/domain/webhook"
 )
 
 const rootToken = "integration-root-token-0123456789abcdef"
@@ -152,6 +154,10 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	guarded := webhookworker.GuardedClient(true, 5*time.Second)
 	sender := webhookworker.NewHTTPSender(guarded, true)
 	go appwebhook.NewWorker(webhookRepo, sender, clock, slogWorker{log}, 100*time.Millisecond).Run(fwdCtx)
+	dispatcher := remotehooks.NewDispatcher(remoteHookRepo, guarded, log, true)
+	for _, point := range webhookdomain.AllowedHookPoints {
+		hookReg.RegisterBefore(point, dispatcher.Before(point))
+	}
 
 	// Assets: real S3 when EDIGO_TEST_S3_ENDPOINT is set (compose MinIO),
 	// in-memory blob store otherwise — the full HTTP+DB path runs either way.
