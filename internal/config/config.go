@@ -34,6 +34,11 @@ type Config struct {
 	ImgproxyURL  string
 	ImgproxyKey  string // hex secret — never log
 	ImgproxySalt string // hex secret — never log
+
+	// Sessions. InsecureCookies drops the Secure flag — plain-HTTP dev
+	// only; startup logs a WARN when set (U9).
+	InsecureCookies bool
+	SessionTTLHours int64
 }
 
 func (c Config) ImgproxyEnabled() bool { return c.ImgproxyURL != "" }
@@ -57,6 +62,7 @@ func Load() (Config, error) {
 		ImgproxyURL:      os.Getenv("EDIGO_IMGPROXY_URL"),
 		ImgproxyKey:      os.Getenv("EDIGO_IMGPROXY_KEY"),
 		ImgproxySalt:     os.Getenv("EDIGO_IMGPROXY_SALT"),
+		InsecureCookies:  os.Getenv("EDIGO_INSECURE_COOKIES") == "true",
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("EDIGO_DATABASE_URL is required")
@@ -72,6 +78,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MaxAssetBytes, err = positiveInt64Env("EDIGO_MAX_ASSET_BYTES", defaultMaxAssetBytes); err != nil {
+		return Config{}, err
+	}
+	if cfg.SessionTTLHours, err = positiveInt64Env("EDIGO_SESSION_TTL_HOURS", 168); err != nil {
 		return Config{}, err
 	}
 	if cfg.S3Endpoint == "" || cfg.S3AccessKey == "" || cfg.S3SecretKey == "" || cfg.S3Bucket == "" {

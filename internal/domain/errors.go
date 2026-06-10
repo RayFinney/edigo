@@ -17,6 +17,9 @@ var (
 	ErrUnauthorized = errors.New("unauthorized")
 	// ErrNotImplemented maps to 501 (e.g. transforms without imgproxy).
 	ErrNotImplemented = errors.New("not implemented")
+	// ErrTooManyRequests maps to 429 (login throttling). The response body
+	// must stay uniform regardless of account existence (U4).
+	ErrTooManyRequests = errors.New("too many requests")
 	// ErrUpstream maps to a generic 502 — upstream detail never leaks.
 	ErrUpstream = errors.New("upstream failure")
 )

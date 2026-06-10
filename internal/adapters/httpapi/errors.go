@@ -37,6 +37,8 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 		writeJSON(w, http.StatusUnauthorized, errorBody{Error: "unauthorized"})
 	case errors.Is(err, domain.ErrNotImplemented):
 		writeJSON(w, http.StatusNotImplemented, errorBody{Error: "not implemented"})
+	case errors.Is(err, domain.ErrTooManyRequests):
+		writeJSON(w, http.StatusTooManyRequests, errorBody{Error: "too many requests"})
 	case errors.Is(err, domain.ErrUpstream):
 		log.ErrorContext(r.Context(), "upstream failure",
 			"request_id", requestIDFrom(r.Context()), "err", err)

@@ -35,11 +35,11 @@ func TestVerifyPasswordHostileHashes(t *testing.T) {
 	cases := []string{
 		"",
 		"not-a-phc",
-		"$argon2id$v=19$m=4194304,t=1,p=4$AAAA$AAAA",                  // 4 GiB memory bomb
-		"$argon2id$v=19$m=65536,t=99,p=4$AAAA$AAAA",                   // excessive time
-		"$argon2id$v=18$m=65536,t=1,p=4$AAAA$AAAA",                    // wrong version
-		"$argon2i$v=19$m=65536,t=1,p=4$AAAA$AAAA",                     // wrong variant
-		"$argon2id$v=19$m=65536,t=1,p=4$!!notb64$AAAA",                // bad salt
+		"$argon2id$v=19$m=4194304,t=1,p=4$AAAA$AAAA",                    // 4 GiB memory bomb
+		"$argon2id$v=19$m=65536,t=99,p=4$AAAA$AAAA",                     // excessive time
+		"$argon2id$v=18$m=65536,t=1,p=4$AAAA$AAAA",                      // wrong version
+		"$argon2i$v=19$m=65536,t=1,p=4$AAAA$AAAA",                       // wrong variant
+		"$argon2id$v=19$m=65536,t=1,p=4$!!notb64$AAAA",                  // bad salt
 		"$argon2id$v=19$m=65536,t=1,p=4$AAAA$" + strings.Repeat("A", 8), // wrong key length
 	}
 	for _, phc := range cases {

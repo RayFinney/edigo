@@ -16,10 +16,10 @@ func editorRole() Role {
 func TestAllowsBoundaries(t *testing.T) {
 	r := editorRole()
 	cases := []struct {
-		name           string
-		action         Action
-		slug, ctSlug   string
-		want           bool
+		name         string
+		action       Action
+		slug, ctSlug string
+		want         bool
 	}{
 		{"scope root", ContentWrite, "blog", "page", true},
 		{"inside subtree", ContentWrite, "blog/post-1", "page", true},
