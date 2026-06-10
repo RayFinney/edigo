@@ -92,6 +92,10 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	if _, err := pool.Exec(context.Background(), `TRUNCATE outbox`); err != nil {
 		t.Fatalf("truncate outbox: %v", err)
 	}
+	// users sit outside the space tree; cascade clears sessions/memberships
+	if _, err := pool.Exec(context.Background(), `TRUNCATE users CASCADE`); err != nil {
+		t.Fatalf("truncate users: %v", err)
+	}
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	idGen := system.IDGen{}
