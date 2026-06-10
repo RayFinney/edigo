@@ -19,6 +19,9 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly error: string,
     public readonly details?: Record<string, string>,
+    // full parsed response body — some endpoints (edit locks) return a
+    // domain shape on error statuses (409 carries the lock holder)
+    public readonly body?: unknown,
   ) {
     super(error);
     this.name = "ApiError";
@@ -51,7 +54,12 @@ export async function api<T = unknown>(method: Method, path: string, body?: unkn
   if (!res.ok) {
     if (res.status === 401) onUnauthorized?.();
     const message = typeof parsed?.error === "string" ? parsed.error : `request failed (${res.status})`;
-    throw new ApiError(res.status, message, parsed?.details);
+    throw new ApiError(res.status, message, parsed?.details, parsed);
   }
   return parsed as T;
+}
+
+// For the rare non-api() call (keepalive lock release on pagehide).
+export function currentCsrfToken(): string {
+  return csrfToken;
 }

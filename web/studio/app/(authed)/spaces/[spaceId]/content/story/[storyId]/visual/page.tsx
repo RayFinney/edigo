@@ -13,6 +13,7 @@ import { AssetField } from "@/components/asset-picker";
 import { StoryForm } from "@/components/story-form/story-form";
 import { api, ApiError } from "@/lib/api";
 import { useEditorBridge } from "@/lib/editor-bridge";
+import { useEditLock } from "@/lib/use-edit-lock";
 import { resolvePreviewUrl } from "@/lib/preview";
 import { useContentTypes, useSpace, useStory } from "@/lib/queries";
 import { resolveLanguage } from "@/lib/resolve-language";
@@ -40,6 +41,8 @@ export default function VisualEditorPage() {
   const [selection, setSelection] = useState<{ uid: string; nonce: number } | null>(null);
   const [publishErrors, setPublishErrors] = useState<Record<string, string> | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const lock = useEditLock(spaceId, storyId);
+  const readOnly = lock.state !== "mine";
 
   useEffect(() => {
     if (story.data !== undefined && story.data.updated_at !== loadedAt) {
@@ -138,12 +141,25 @@ export default function VisualEditorPage() {
     },
   });
 
+  // autosave: only while holding the lock, 1500 ms after the last change,
+  // skipped when nothing changed (V11)
+  const dirtyNow =
+    story.data !== undefined &&
+    (name !== story.data.name || JSON.stringify(content) !== JSON.stringify(story.data.content ?? {}));
+  useEffect(() => {
+    if (!dirtyNow || readOnly || save.isPending || publish.isPending) return;
+    const timer = setTimeout(() => save.mutate(), 1500);
+    return () => clearTimeout(timer);
+    // mutation objects are stable; content/name drive the debounce
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, name, dirtyNow, readOnly]);
+
   if (story.data === undefined || space.data === undefined || types.data === undefined) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
   }
   if (story.data.is_folder) return <p className="text-sm text-muted-foreground">Folders have no content.</p>;
 
-  const dirty = name !== story.data.name || JSON.stringify(content) !== JSON.stringify(story.data.content ?? {});
+  const dirty = dirtyNow;
 
   if (preview === null) {
     return (
@@ -168,6 +184,25 @@ export default function VisualEditorPage() {
 
   return (
     <div className="flex h-[calc(100vh-3rem)] flex-col">
+      {lock.state === "locked" ? (
+        <div
+          className="flex items-center justify-center gap-3 bg-amber-100 px-4 py-1.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+          data-testid="lock-banner"
+        >
+          <span>
+            {lock.lockedBy !== null ? lock.lockedBy.email : "Someone"} is editing this story — your view is
+            read-only.
+          </span>
+          <Button variant="outline" size="sm" onClick={lock.takeover}>
+            Take over
+          </Button>
+        </div>
+      ) : null}
+      {lock.state === "error" ? (
+        <div className="bg-destructive/10 px-4 py-1.5 text-center text-sm text-destructive">
+          Could not acquire the edit lock — editing disabled.
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
         <Link className="text-sm text-muted-foreground hover:underline" href={`/spaces/${spaceId}/content/story/${storyId}`}>
           ← form view
@@ -207,10 +242,15 @@ export default function VisualEditorPage() {
               <ExternalLink className="size-4" />
             </a>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => publish.mutate()} disabled={publish.isPending}>
+          <Button variant="outline" size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || readOnly}>
             Publish
           </Button>
-          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending || !dirty} data-testid="save-button">
+          <Button
+            size="sm"
+            onClick={() => save.mutate()}
+            disabled={save.isPending || !dirty || readOnly}
+            data-testid="save-button"
+          >
             {save.isPending ? "Saving…" : dirty ? "Save draft" : "Saved"}
           </Button>
         </div>
@@ -230,19 +270,21 @@ export default function VisualEditorPage() {
             </div>
           ) : null}
           {contentType !== undefined ? (
-            <StoryForm
-              schema={contentType.schema}
-              content={content}
-              language={language === "" ? space.data.default_language : language}
-              defaultLanguage={space.data.default_language}
-              nestableTypes={nestableTypes}
-              onChange={setContent}
-              renderAssetPicker={(value, disabled, onValue) => (
-                <AssetField spaceId={spaceId} value={value} disabled={disabled} onValue={onValue} />
-              )}
-              selection={selection}
-              onHoverBlok={(uid) => bridge.highlight(uid)}
-            />
+            <fieldset disabled={readOnly} className={readOnly ? "opacity-60" : undefined}>
+              <StoryForm
+                schema={contentType.schema}
+                content={content}
+                language={language === "" ? space.data.default_language : language}
+                defaultLanguage={space.data.default_language}
+                nestableTypes={nestableTypes}
+                onChange={setContent}
+                renderAssetPicker={(value, disabled, onValue) => (
+                  <AssetField spaceId={spaceId} value={value} disabled={disabled || readOnly} onValue={onValue} />
+                )}
+                selection={selection}
+                onHoverBlok={(uid) => bridge.highlight(uid)}
+              />
+            </fieldset>
           ) : (
             <p className="text-sm text-destructive">Content type not found.</p>
           )}
