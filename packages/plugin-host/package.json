@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "tsc -p .",
-    "test": "npm run build && node --test --test-force-exit dist/index.test.js"
+    "test": "tsc -p . && node --test --test-force-exit dist/index.test.js"
   },
   "engines": {
     "node": ">=20"

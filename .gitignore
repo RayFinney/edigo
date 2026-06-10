@@ -16,3 +16,8 @@ Thumbs.db
 
 # local env
 .env
+
+# node
+node_modules/
+dist/
+.next/

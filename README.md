@@ -28,6 +28,10 @@ go run ./cmd/edigo
 go test ./...   # unit + architecture guard; DB/S3/imgproxy tests skip without env (see docs/getting-started.md)
 ```
 
+## Monorepo
+
+Go lives at the repo root; JavaScript packages (`packages/*`) and apps (`web/*`) are pnpm workspaces — `pnpm install`, then `pnpm -r build` / `pnpm -r test`. CI runs both toolchains (`.github/workflows/ci.yml`).
+
 ## Security posture
 
 - **Deploy behind TLS**; the binary serves plain HTTP.
