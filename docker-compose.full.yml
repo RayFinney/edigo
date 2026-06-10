@@ -1,0 +1,75 @@
+# Full self-hosted stack: infra + CMS + studio + docs + demo.
+#
+#   1. $env:EDIGO_ROOT_TOKEN = "<32+ random chars>"        # never hardcoded here (R15)
+#   2. docker compose -f docker-compose.yml -f docker-compose.full.yml up -d --build
+#   3. node scripts/bootstrap.mjs                          # admin user + seed + preview target
+#   4. (re)start demo with the tokens bootstrap wrote to .env.demo:
+#      docker compose -f docker-compose.yml -f docker-compose.full.yml up -d demo
+#
+# Only the app ports are published; postgres/minio/imgproxy stay on the
+# compose network (R11). Production: docs/deployment.md.
+services:
+  cms:
+    build: .
+    environment:
+      EDIGO_DATABASE_URL: postgres://edigo:edigo@postgres:5432/edigo?sslmode=disable
+      EDIGO_ROOT_TOKEN: ${EDIGO_ROOT_TOKEN:?set EDIGO_ROOT_TOKEN (32+ chars) before compose up}
+      EDIGO_S3_ENDPOINT: minio:9000
+      EDIGO_S3_ACCESS_KEY: ${EDIGO_S3_ACCESS_KEY:-edigo}
+      EDIGO_S3_SECRET_KEY: ${EDIGO_S3_SECRET_KEY:-edigo-dev-secret}
+      EDIGO_S3_BUCKET: ${EDIGO_S3_BUCKET:-edigo-assets}
+      EDIGO_IMGPROXY_URL: http://imgproxy:8080
+      EDIGO_IMGPROXY_KEY: ${EDIGO_IMGPROXY_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      EDIGO_IMGPROXY_SALT: ${EDIGO_IMGPROXY_SALT:-fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210}
+      # plain-HTTP demo stack; remove behind TLS in production
+      EDIGO_INSECURE_COOKIES: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  studio:
+    build:
+      context: .
+      dockerfile: web/studio/Dockerfile
+    environment:
+      EDIGO_BASE_URL: http://cms:8080
+    ports:
+      - "3002:3002"
+    depends_on:
+      cms:
+        condition: service_healthy
+
+  docs-site:
+    build:
+      context: .
+      dockerfile: web/docs/Dockerfile
+    ports:
+      - "3001:3001"
+
+  demo:
+    build:
+      context: .
+      dockerfile: web/demo/Dockerfile
+      args:
+        # baked at build time: CSP frame-ancestors + bridge allowlist
+        NEXT_PUBLIC_EDIGO_EDITOR_ORIGINS: ${EDIGO_EDITOR_ORIGINS:-http://localhost:3002}
+    environment:
+      EDIGO_BASE_URL: http://cms:8080
+    # bootstrap writes the delivery/preview tokens here (gitignored, R10)
+    env_file:
+      - path: .env.demo
+        required: false
+    ports:
+      - "3000:3000"
+    depends_on:
+      cms:
+        condition: service_healthy

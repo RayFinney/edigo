@@ -14,8 +14,9 @@ coverage.out
 Thumbs.db
 .DS_Store
 
-# local env
+# local env + bootstrap output (tokens! R10)
 .env
+.env.demo
 
 # node
 node_modules/

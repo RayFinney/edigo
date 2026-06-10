@@ -8,6 +8,9 @@ const editorOrigins = (process.env.NEXT_PUBLIC_EDIGO_EDITOR_ORIGINS ?? "")
   .filter(Boolean);
 
 const nextConfig: NextConfig = {
+  // standalone output only for container builds (Windows dev environments
+  // often lack symlink rights for the file tracing)
+  ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   async headers() {
     return [
       {
