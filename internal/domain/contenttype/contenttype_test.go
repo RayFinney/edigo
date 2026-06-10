@@ -1,6 +1,7 @@
 package contenttype
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/sunzinet/edigo/internal/domain"
@@ -32,6 +33,13 @@ func TestContentTypeValidate(t *testing.T) {
 		{"field name leading underscore", func(ct *ContentType) { ct.Schema[0].Name = "_uid" }, "schema.0.name"},
 		{"field name reserved component", func(ct *ContentType) { ct.Schema[0].Name = "component" }, "schema.0.name"},
 		{"field name contains i18n marker", func(ct *ContentType) { ct.Schema[0].Name = "title__i18n__de" }, "schema.0.name"},
+		{"field name reserved constructor", func(ct *ContentType) { ct.Schema[0].Name = "constructor" }, "schema.0.name"},
+		{"field name reserved prototype", func(ct *ContentType) { ct.Schema[0].Name = "prototype" }, "schema.0.name"},
+		{"schema too large", func(ct *ContentType) {
+			for i := 0; i < 101; i++ {
+				ct.Schema = append(ct.Schema, Field{Name: fmt.Sprintf("f%d", i), Type: FieldText})
+			}
+		}, "schema"},
 		{"duplicate field name", func(ct *ContentType) {
 			ct.Schema[1].Name = "title"
 			ct.Schema[1].BlokWhitelist = nil

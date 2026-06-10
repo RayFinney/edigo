@@ -64,8 +64,13 @@ var (
 	fieldNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 )
 
-// reservedFieldNames are structural keys of component instances.
-var reservedFieldNames = []string{"component", "_uid"}
+// reservedFieldNames are structural keys of component instances plus JS
+// prototype-chain names that match the field-name pattern (S29) — content
+// keyed by them would be hostile to every JS consumer.
+var reservedFieldNames = []string{"component", "_uid", "constructor", "prototype"}
+
+// maxSchemaFields bounds schema size (S30).
+const maxSchemaFields = 100
 
 type ContentType struct {
 	ID        string
@@ -116,6 +121,9 @@ func (s Schema) Validate() error {
 }
 
 func (s Schema) validateInto(v *domain.ValidationError) {
+	if len(s) > maxSchemaFields {
+		v.Add("schema", fmt.Sprintf("at most %d fields", maxSchemaFields))
+	}
 	seen := map[string]bool{}
 	for i, f := range s {
 		key := fmt.Sprintf("schema.%d", i)
