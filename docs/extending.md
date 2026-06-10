@@ -40,7 +40,6 @@ Envelope: `{id, type, space_id, entity_id, actor, occurred_at, payload}` — `ac
 
 The bus is Watermill GoChannel in-process today; swapping to NATS touches only `internal/adapters/bus`.
 
-## Coming in run 4
+## Webhooks & remote hooks (shipped)
 
-- **Webhooks**: per-space subscriptions, HMAC-signed payloads, retries with dead-letter status
-- **Remote hooks + Node plugin host**: the sync mutate/veto surface over HTTP with an official TypeScript API (`onBeforePublish(async (story) => …)`)
+The async (signed webhooks with retries/dead-letter/redelivery) and sync (remote hooks: HTTP mutate/veto with fail modes) surfaces plus the `@edigo/plugin-host` TypeScript package are documented in [webhooks-and-plugins.md](webhooks-and-plugins.md).

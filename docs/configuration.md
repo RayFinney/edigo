@@ -14,6 +14,8 @@ All configuration is environment variables, validated at startup (fail-fast). ðŸ
 | `EDIGO_HOOK_REQUIRE_FIELD` | no | â€” | Enables the example publish hook (see [Extending](extending.md)) |
 | `EDIGO_SESSION_TTL_HOURS` | no | `168` (7 days) | User session lifetime |
 | `EDIGO_INSECURE_COOKIES` | no | `false` | **Dev only**: drops the Secure cookie flag for plain-HTTP development; startup logs a WARN when set |
+| `EDIGO_ALLOW_HTTP_WEBHOOKS` | no | `false` | **Dev only**: permit http:// webhook/remote-hook targets; WARN at startup |
+| `EDIGO_ALLOW_PRIVATE_WEBHOOKS` | no | `false` | Permit outbound calls to private/loopback ranges (conscious opt-in for internal integrations); WARN at startup |
 
 ## Object storage (required)
 

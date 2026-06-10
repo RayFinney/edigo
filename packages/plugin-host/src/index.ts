@@ -48,12 +48,16 @@ export interface PluginHost {
   listen(port: number, host?: string): Server;
 }
 
-export function createPluginHost(options: { secret: string }): PluginHost {
-  if (!options || typeof options.secret !== "string" || options.secret.length === 0) {
+export function createPluginHost(options: { secret: string | string[] }): PluginHost {
+  // A plugin serving both surfaces (webhook + remote hook) holds one
+  // server-generated secret per registration — accept several.
+  const secrets = (Array.isArray(options?.secret) ? options.secret : [options?.secret]).filter(
+    (s): s is string => typeof s === "string" && s.length > 0,
+  );
+  if (secrets.length === 0) {
     // W22: fail closed — a host without a secret would accept anything.
-    throw new Error("createPluginHost requires a non-empty secret");
+    throw new Error("createPluginHost requires at least one non-empty secret");
   }
-  const secret = options.secret;
   const eventHandlers = new Map<string, EventHandler[]>();
   const beforeHandlers = new Map<string, BeforeHandler[]>();
 
@@ -65,10 +69,14 @@ export function createPluginHost(options: { secret: string }): PluginHost {
     } catch {
       return false;
     }
-    const expected = createHmac("sha256", secret).update(raw).digest();
-    // W22: length pre-check — timingSafeEqual throws on unequal lengths.
-    if (presented.length !== expected.length) return false;
-    return timingSafeEqual(presented, expected);
+    for (const secret of secrets) {
+      const expected = createHmac("sha256", secret).update(raw).digest();
+      // W22: length pre-check — timingSafeEqual throws on unequal lengths.
+      if (presented.length === expected.length && timingSafeEqual(presented, expected)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function respond(res: ServerResponse, status: number, body: unknown): void {

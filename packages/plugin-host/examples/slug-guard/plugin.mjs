@@ -13,13 +13,14 @@
 import { appendFileSync } from "node:fs";
 import { createPluginHost, Veto } from "../../dist/index.js";
 
-const secret = process.env.EDIGO_PLUGIN_SECRET;
-if (!secret) {
+// Comma-separated: one secret per edigo registration (webhook + remote hook).
+const secrets = (process.env.EDIGO_PLUGIN_SECRET ?? "").split(",").filter(Boolean);
+if (secrets.length === 0) {
   console.error("EDIGO_PLUGIN_SECRET is required");
   process.exit(1);
 }
 
-const host = createPluginHost({ secret });
+const host = createPluginHost({ secret: secrets });
 
 host.onBefore("story.update", (cmd) => {
   const title = cmd?.Content?.title;

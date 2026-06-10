@@ -25,6 +25,19 @@ Bodies are JSON (cap: `EDIGO_MAX_BODY_BYTES`) except the asset upload. Errors ar
 | `PUT /users/{userId}/password` | `{password}` — kills all of the user's sessions |
 | `DELETE /users/{userId}` | hard delete; sessions + memberships cascade |
 
+## Webhooks & remote hooks (space.manage)
+
+| Method & path | Body / notes |
+|---|---|
+| `POST /spaces/{id}/webhooks` | `{name, url, event_types[]}` — secret in the response **once** |
+| `GET /spaces/{id}/webhooks[/{webhookId}]` · `PUT …` (`rotate_secret: true` returns a fresh secret once) · `DELETE …` | |
+| `GET /spaces/{id}/webhooks/{webhookId}/deliveries` | paginated; payload excluded |
+| `POST …/deliveries/{deliveryId}/redeliver` | resets a delivered/dead row |
+| `POST /spaces/{id}/remote-hooks` | `{hook_point, url, failure_mode, timeout_ms?, position?}` — secret once; ≤5 enabled per point |
+| `GET /spaces/{id}/remote-hooks` · `PUT …/{hookId}` · `DELETE …/{hookId}` | |
+
+Details: [webhooks & plugins](../webhooks-and-plugins.md).
+
 ## Roles & members (space.manage)
 
 | Method & path | Body |
