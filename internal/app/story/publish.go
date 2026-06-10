@@ -2,7 +2,6 @@ package story
 
 import (
 	"context"
-	"maps"
 
 	"github.com/sunzinet/edigo/internal/app"
 	"github.com/sunzinet/edigo/internal/app/authz"
@@ -57,7 +56,10 @@ func (s *Service) Publish(ctx context.Context, spaceID, id string) (story.Story,
 			return err
 		}
 		now := s.clock.Now()
-		st.PublishedContent = maps.Clone(st.Content)
+		// Deep clone: the published snapshot must never alias nested maps or
+		// slices of the live draft (run-1 backlog; in-process hook mutations
+		// after publish must not leak into the frozen copy).
+		st.PublishedContent = deepCloneContent(st.Content)
 		st.PublishedAt = &now
 		st.UpdatedAt = now
 		if err := s.versions.SetPublished(ctx, st); err != nil {
@@ -138,6 +140,34 @@ func (s *Service) GetVersion(ctx context.Context, spaceID, storyID, versionID st
 		return story.Version{}, err
 	}
 	return s.versions.GetVersion(ctx, spaceID, storyID, versionID)
+}
+
+// deepCloneContent returns a fully independent copy of a content tree
+// (JSON-shaped: maps, slices, scalars).
+func deepCloneContent(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = deepCloneValue(v)
+	}
+	return out
+}
+
+func deepCloneValue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		return deepCloneContent(t)
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = deepCloneValue(e)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 // Restore loads a snapshot and writes it as a new draft through the normal
