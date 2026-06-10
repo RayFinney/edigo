@@ -44,6 +44,17 @@ type Config struct {
 	// WARN at startup when enabled.
 	AllowHTTPWebhooks    bool // permit http:// targets (dev)
 	AllowPrivateWebhooks bool // permit loopback/private-range targets
+
+	// Rate limiting (R1-R4): per-principal token buckets; RPS 0 disables.
+	RateLimitRPS   int64
+	RateLimitBurst int64
+
+	// Retention janitor (R5-R8): interval 0 disables; day/count windows of 0
+	// disable that prune type individually — 0 never means "delete now" (R7).
+	JanitorIntervalMinutes int64
+	JanitorOutboxDays      int64
+	JanitorDeliveryDays    int64
+	JanitorKeepSaves       int64
 }
 
 func (c Config) ImgproxyEnabled() bool { return c.ImgproxyURL != "" }
@@ -96,6 +107,24 @@ func Load() (Config, error) {
 	if err := validateImgproxy(&cfg); err != nil {
 		return Config{}, err
 	}
+	if cfg.RateLimitRPS, err = nonNegativeInt64Env("EDIGO_RATE_LIMIT_RPS", 50); err != nil {
+		return Config{}, err
+	}
+	if cfg.RateLimitBurst, err = nonNegativeInt64Env("EDIGO_RATE_LIMIT_BURST", 100); err != nil {
+		return Config{}, err
+	}
+	if cfg.JanitorIntervalMinutes, err = nonNegativeInt64Env("EDIGO_JANITOR_INTERVAL_MINUTES", 60); err != nil {
+		return Config{}, err
+	}
+	if cfg.JanitorOutboxDays, err = nonNegativeInt64Env("EDIGO_JANITOR_OUTBOX_DAYS", 7); err != nil {
+		return Config{}, err
+	}
+	if cfg.JanitorDeliveryDays, err = nonNegativeInt64Env("EDIGO_JANITOR_DELIVERY_DAYS", 30); err != nil {
+		return Config{}, err
+	}
+	if cfg.JanitorKeepSaves, err = nonNegativeInt64Env("EDIGO_JANITOR_KEEP_SAVES", 50); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -120,6 +149,20 @@ func validateImgproxy(cfg *Config) error {
 		}
 	}
 	return nil
+}
+
+// nonNegativeInt64Env: 0 is valid and means "disabled" for the feature the
+// variable gates (R7).
+func nonNegativeInt64Env(name string, def int64) (int64, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s must be a non-negative integer, got %q", name, v)
+	}
+	return n, nil
 }
 
 func positiveInt64Env(name string, def int64) (int64, error) {

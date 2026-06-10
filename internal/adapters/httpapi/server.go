@@ -51,6 +51,9 @@ type Deps struct {
 	MaxBodyBytes    int64
 	// MaxAssetBytes caps the upload route, which is exempt from MaxBodyBytes.
 	MaxAssetBytes int64
+	// RateLimitRPS/Burst configure the per-principal limiter; RPS 0 disables.
+	RateLimitRPS   int
+	RateLimitBurst int
 }
 
 // New assembles the full handler chain: request-id → logging → json headers →
@@ -163,11 +166,16 @@ func New(d Deps) http.Handler {
 	mgmt.HandleFunc("GET /mgmt/v1/spaces/{spaceId}/members", g.space(rbac.SpaceManage, mh.list))
 	mgmt.HandleFunc("DELETE /mgmt/v1/spaces/{spaceId}/members/{memberId}", g.space(rbac.SpaceManage, mh.remove))
 
-	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Sessions, d.Log, csrfGuard(d.Log, mgmt)))
+	// One limiter, disjoint key prefixes (token:/user:/root/ip:) [R1,R2].
+	limiter := newRateLimiter(d.RateLimitRPS, d.RateLimitBurst)
+	ipKey := func(r *http.Request) string { return "ip:" + remoteHostOf(r) }
+
+	mux.Handle("/mgmt/v1/", withAuth(d.Auth, d.Sessions, d.Log, rateLimit(limiter, principalKey, csrfGuard(d.Log, mgmt))))
 
 	// Login: the only unauthenticated mgmt route, exact pattern (U12); it
 	// still passes the outer middleware chain (request-id, logging, body cap).
-	mux.HandleFunc("POST /mgmt/v1/auth/login", anh.login)
+	// IP-keyed limit on top of the credential throttle (double limiting is fine).
+	mux.Handle("POST /mgmt/v1/auth/login", rateLimit(limiter, ipKey, http.HandlerFunc(anh.login)))
 
 	// Delivery API: read-only, space inferred from the token.
 	cdn := http.NewServeMux()
@@ -175,14 +183,14 @@ func New(d Deps) http.Handler {
 	cdn.HandleFunc("GET /cdn/v1/stories", dh.list)
 	cdn.HandleFunc("GET /cdn/v1/stories/{fullSlug...}", dh.get)
 	// nil SessionValidator: a session cookie is never honored on /cdn (U13)
-	mux.Handle("/cdn/v1/", withAuth(d.Auth, nil, d.Log, cdn))
+	mux.Handle("/cdn/v1/", withAuth(d.Auth, nil, d.Log, rateLimit(limiter, principalKey, cdn)))
 
 	// Public asset delivery: the ONLY unauthenticated route, registered as
 	// an exact pattern on the outer mux so the /cdn/v1/ auth wrapper above
 	// stays intact for stories (A19). ServeMux picks the more specific
 	// pattern for asset paths.
 	adh := &assetDeliveryHandlers{svc: d.AssetDelivery, log: d.Log}
-	mux.HandleFunc("GET /cdn/v1/assets/{assetId}/{filename}", adh.serve)
+	mux.Handle("GET /cdn/v1/assets/{assetId}/{filename}", rateLimit(limiter, ipKey, http.HandlerFunc(adh.serve)))
 
 	var h http.Handler = mux
 	h = MaxBody(d.MaxBodyBytes)(h)
