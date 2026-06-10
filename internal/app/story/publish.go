@@ -124,14 +124,19 @@ func (s *Service) ListVersions(ctx context.Context, spaceID, storyID string, pag
 	if perPage < 1 || perPage > 100 {
 		return nil, 0, domain.NewValidation("per_page", "must be between 1 and 100")
 	}
-	// Ensure the story exists in this space before exposing its history.
-	if _, err := s.repo.Get(ctx, spaceID, storyID); err != nil {
+	// Ensure the story exists in this space and the principal may read it
+	// (U19 hardening: version reads honor the content.read scope).
+	if _, err := s.Get(ctx, spaceID, storyID); err != nil {
 		return nil, 0, err
 	}
 	return s.versions.ListVersions(ctx, spaceID, storyID, page, perPage)
 }
 
 func (s *Service) GetVersion(ctx context.Context, spaceID, storyID, versionID string) (story.Version, error) {
+	// U19 hardening: version reads honor the content.read scope.
+	if _, err := s.Get(ctx, spaceID, storyID); err != nil {
+		return story.Version{}, err
+	}
 	return s.versions.GetVersion(ctx, spaceID, storyID, versionID)
 }
 

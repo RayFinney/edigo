@@ -50,6 +50,9 @@ type Service struct {
 }
 
 func NewService(users Users, repo Repo, gate *Gate, throttle *Throttle, clock app.Clock, ids app.IDGenerator, rand io.Reader, ttl time.Duration) *Service {
+	// Pre-warm the dummy hash so its one-time argon2 derivation happens
+	// here, sequentially, instead of ungated inside a hostile login (U1).
+	user.DummyHash()
 	return &Service{users: users, repo: repo, gate: gate, throttle: throttle, clock: clock, ids: ids, rand: rand, ttl: ttl}
 }
 

@@ -111,6 +111,31 @@ func TestScopedReadAndPublish(t *testing.T) {
 	if _, err := svc.Publish(editorCtx(), "sp", out.ID); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("out-of-scope publish must 403, got %v", err)
 	}
+
+	// version reads honor scope too (U19 hardening)
+	if _, err := svc.Update(rootCtx(), UpdateCmd{
+		SpaceID: "sp", ID: in.ID, Name: "In", Content: map[string]any{"title": "y"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(rootCtx(), UpdateCmd{
+		SpaceID: "sp", ID: out.ID, Name: "Out", Content: map[string]any{"title": "y"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	versions, _, err := svc.ListVersions(editorCtx(), "sp", in.ID, 1, 25)
+	if err != nil || len(versions) == 0 {
+		t.Fatalf("in-scope versions read must pass: %v (%d versions)", err, len(versions))
+	}
+	if _, err := svc.GetVersion(editorCtx(), "sp", in.ID, versions[0].ID); err != nil {
+		t.Fatalf("in-scope version get must pass: %v", err)
+	}
+	if _, _, err := svc.ListVersions(editorCtx(), "sp", out.ID, 1, 25); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("out-of-scope versions read must 403, got %v", err)
+	}
+	if _, err := svc.GetVersion(editorCtx(), "sp", out.ID, "any"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("out-of-scope version get must 403, got %v", err)
+	}
 }
 
 func TestZeroPrincipalFailsClosed(t *testing.T) {

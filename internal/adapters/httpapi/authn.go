@@ -27,6 +27,7 @@ type MembershipLister interface {
 
 type PasswordChanger interface {
 	ChangeOwnPassword(ctx context.Context, userID, currentSessionID, current, newPassword string) error
+	Get(ctx context.Context, id string) (user.User, error)
 }
 
 type userDTO struct {
@@ -96,6 +97,11 @@ func (h *authnHandlers) me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.log, domain.ErrForbidden)
 		return
 	}
+	u, err := h.passwords.Get(r.Context(), p.ID)
+	if err != nil {
+		writeError(w, r, h.log, err)
+		return
+	}
 	memberships, err := h.members.ListForUser(r.Context(), p.ID)
 	if err != nil {
 		writeError(w, r, h.log, err)
@@ -106,7 +112,7 @@ func (h *authnHandlers) me(w http.ResponseWriter, r *http.Request) {
 		out = append(out, map[string]any{"space_id": m.SpaceID, "role_id": m.RoleID, "role_name": m.RoleName})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user": userDTO{ID: p.ID, IsAdmin: p.IsAdmin}, "memberships": out, "csrf_token": p.CSRFToken,
+		"user": toUserDTO(u), "memberships": out, "csrf_token": p.CSRFToken,
 	})
 }
 
