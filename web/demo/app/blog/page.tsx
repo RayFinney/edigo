@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { draftMode } from "next/headers";
 import { fetchStories, type Story } from "@edigo/sdk-react";
-import { assetSrcSet } from "../../lib/images";
+import { assetSrcSet, assetUrl } from "../../lib/images";
 import { SiteFooter, SiteHeader } from "../../components/chrome";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ function formatDate(iso: string | null | undefined, lang?: string): string {
 }
 
 function PostCard({ story, lang }: { story: Story; lang?: string }) {
-  const cover = str(story.content.cover);
+  const cover = assetUrl(story.content.cover);
   const href = `/${story.full_slug}${lang === "de" ? "?lang=de" : ""}`;
   return (
     <Link

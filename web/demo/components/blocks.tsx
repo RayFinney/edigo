@@ -1,5 +1,5 @@
 import { EdigoComponent, editable, editableField, type Blok, type BlokComponentProps, type ComponentMap } from "@edigo/sdk-react";
-import { assetSrcSet } from "../lib/images";
+import { assetAlt, assetSrcSet, assetUrl } from "../lib/images";
 
 function str(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -20,7 +20,7 @@ function PageBlock({ blok, components }: BlokComponentProps) {
 }
 
 function Hero({ blok }: BlokComponentProps) {
-  const image = str(blok.image);
+  const image = assetUrl(blok.image);
   const cta = { label: str(blok.cta_label), link: str(blok.cta_link) };
   const secondary = { label: str(blok.secondary_cta_label), link: str(blok.secondary_cta_link) };
   return (
@@ -136,7 +136,7 @@ function TextSection({ blok }: BlokComponentProps) {
 }
 
 function ImageBlock({ blok }: BlokComponentProps) {
-  const image = str(blok.image);
+  const image = assetUrl(blok.image);
   const caption = str(blok.caption);
   return (
     <figure className="mx-auto max-w-4xl px-6 py-10" {...editable(blok)}>
@@ -145,7 +145,7 @@ function ImageBlock({ blok }: BlokComponentProps) {
           src={`${image}?w=1280&format=auto`}
           srcSet={assetSrcSet(image)}
           sizes="(min-width: 1024px) 896px, 100vw"
-          alt={str(blok.alt)}
+          alt={str(blok.alt) || assetAlt(blok.image)}
           className="w-full rounded-2xl"
         />
       ) : null}
@@ -155,7 +155,7 @@ function ImageBlock({ blok }: BlokComponentProps) {
 }
 
 function BlogPost({ blok, components }: BlokComponentProps) {
-  const cover = str(blok.cover);
+  const cover = assetUrl(blok.cover);
   const excerpt = str(blok.excerpt);
   return (
     <article {...editable(blok)}>

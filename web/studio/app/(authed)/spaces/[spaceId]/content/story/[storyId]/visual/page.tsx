@@ -16,8 +16,9 @@ import { useEditorBridge } from "@/lib/editor-bridge";
 import { useEditLock } from "@/lib/use-edit-lock";
 import { resolvePreviewUrl } from "@/lib/preview";
 import { useContentTypes, useSpace, useStory } from "@/lib/queries";
+import { collectAssetIds, refFor, substituteAssets } from "@/lib/resolve-assets";
 import { resolveLanguage } from "@/lib/resolve-language";
-import type { StoryNode } from "@/lib/types";
+import type { Asset, StoryNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const VIEWPORTS = [
@@ -39,6 +40,7 @@ export default function VisualEditorPage() {
   const [language, setLanguage] = useState("");
   const [viewport, setViewport] = useState("full");
   const [selection, setSelection] = useState<{ uid: string; field?: string; nonce: number } | null>(null);
+  const [assetRefs, setAssetRefs] = useState<Map<string, Asset | null>>(new Map());
   const [publishErrors, setPublishErrors] = useState<Record<string, string> | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lock = useEditLock(spaceId, storyId);
@@ -91,6 +93,12 @@ export default function VisualEditorPage() {
         lang,
         defaultLang,
       );
+      // delivery-shape parity: asset uuids become {id, filename, url, alt}
+      // refs (or null while loading) — the frame never sees a raw uuid
+      const refs = new Map(
+        [...assetRefs.entries()].map(([id, a]) => [id, a === null ? null : refFor(a, lang, defaultLang)] as const),
+      );
+      const withAssets = substituteAssets(resolved, contentType.schema, (slug) => nestableTypes.get(slug)?.schema, refs);
       bridge.pushStory(
         {
           uuid: story.data!.uuid,
@@ -98,7 +106,7 @@ export default function VisualEditorPage() {
           slug: story.data!.slug,
           full_slug: story.data!.full_slug,
           content_type: contentType.slug,
-          content: resolved,
+          content: withAssets,
         },
         lang,
       );
@@ -106,7 +114,26 @@ export default function VisualEditorPage() {
     return () => {
       if (pushRef.current !== null) clearTimeout(pushRef.current);
     };
-  }, [bridge, bridge.status, content, name, language, story.data, contentType, nestableTypes, space.data]);
+  }, [bridge, bridge.status, content, name, language, story.data, contentType, nestableTypes, space.data, assetRefs]);
+
+  // fetch the asset DTOs the content references (shared query cache with the
+  // AssetField); deleted/missing ids pin to null
+  useEffect(() => {
+    if (contentType === undefined) return;
+    const ids = collectAssetIds(content, contentType.schema, (slug) => nestableTypes.get(slug)?.schema);
+    for (const id of ids) {
+      if (assetRefs.has(id)) continue;
+      queryClient
+        .fetchQuery({
+          queryKey: ["asset", spaceId, id],
+          queryFn: () => api<Asset>("GET", `/mgmt/v1/spaces/${spaceId}/assets/${id}`),
+        })
+        .then((a) => setAssetRefs((prev) => new Map(prev).set(id, a)))
+        .catch(() => setAssetRefs((prev) => new Map(prev).set(id, null)));
+    }
+    // assetRefs growth re-runs harmlessly (has-check short-circuits)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, contentType, nestableTypes, spaceId]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["story", spaceId, storyId] });

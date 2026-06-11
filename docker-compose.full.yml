@@ -65,6 +65,8 @@ services:
       args:
         # baked at build time: CSP frame-ancestors + bridge allowlist
         NEXT_PUBLIC_EDIGO_EDITOR_ORIGINS: ${EDIGO_EDITOR_ORIGINS:-http://localhost:3002}
+        # baked at build time: the /cdn/v1/assets rewrite target
+        EDIGO_BASE_URL: http://cms:8080
     environment:
       EDIGO_BASE_URL: http://cms:8080
     # bootstrap writes the delivery/preview tokens here (gitignored, R10)
