@@ -22,7 +22,7 @@ A schema is an ordered list of fields:
 | `datetime` | RFC3339 string | |
 | `option` | string | requires declared `options`; translatable |
 | `link` | string | translatable |
-| `asset` | asset UUID string | existence-validated against the space's assets |
+| `asset` | asset UUID string | existence-validated against the space's assets; the Delivery API resolves it to `{id, filename, url, alt}` (alt follows the requested language; deleted assets become `null`) |
 | `bloks` | array of component objects | optional `blok_whitelist` of nestable slugs (empty = any nestable) |
 | `reference` | array of story UUID strings | stored, not dereferenced (v1) |
 

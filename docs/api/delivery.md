@@ -17,6 +17,7 @@ Semantics:
 
 - `version=published` serves the frozen published copy — later draft edits never appear; stories without a published version are 404 (indistinguishable from nonexistent)
 - `language` resolves translatable fields server-side with fallback to the default language; `__i18n__` keys never appear in responses; undeclared languages are 422 (see [i18n](../i18n.md))
+- `asset` fields are resolved server-side: the stored UUID becomes `{"id", "filename", "url", "alt"}` (path-only `url` under `/cdn/v1/assets/…`; `alt` follows the requested language; missing/deleted assets become `null`)
 - folders are never returned
 
 Response shape:
