@@ -33,11 +33,14 @@ export interface Bridge {
 const HIGHLIGHT_CLASS = "edigo-highlight";
 const HOVER_CLASS = "edigo-hover";
 // Static stylesheet text — uid/field values never become stylesheet
-// content [B6, P4]. edigo-highlight = editor-driven; edigo-hover = the
-// local pointer affordance on component roots (never field elements).
+// content [B6, P4]. The edigo visual-editing motif: hovered editable
+// blocks get a teal 2px outline, the selected block a blue one (design
+// tokens --editor-outline / --editor-selected). edigo-highlight =
+// editor-driven selection; edigo-hover = the local pointer affordance on
+// component roots (never field elements).
 const HIGHLIGHT_STYLE =
-  `.${HIGHLIGHT_CLASS}{outline:2px solid #2563eb;outline-offset:2px;}` +
-  `.${HOVER_CLASS}{outline:1.5px dashed #2563eb99;outline-offset:2px;cursor:pointer;}`;
+  `.${HIGHLIGHT_CLASS}{outline:2px solid #3B5BFF;outline-offset:-2px;}` +
+  `.${HOVER_CLASS}{outline:2px solid #0FB5BA;outline-offset:-2px;cursor:pointer;}`;
 const HOVER_THROTTLE_MS = 100;
 
 function applyHighlight(uid: string | null): void {
