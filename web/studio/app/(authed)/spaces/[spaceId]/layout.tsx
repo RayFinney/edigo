@@ -81,11 +81,13 @@ export default function SpaceLayout({ children }: { children: React.ReactNode })
               key={label}
               href={`/spaces/${spaceId}${seg ? `/${seg}` : ""}`}
               className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent",
-                active === seg ? "bg-accent font-medium" : "text-muted-foreground",
+                "flex items-center gap-2 rounded-md px-3 py-2 text-sm",
+                active === seg
+                  ? "bg-[var(--brand-subtle)] font-semibold text-[var(--brand-subtle-text)]"
+                  : "text-muted-foreground hover:bg-accent",
               )}
             >
-              <Icon className="size-4" />
+              <Icon className={cn("size-4", active === seg && "text-[var(--brand)]")} />
               {label}
             </Link>
           ))}

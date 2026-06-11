@@ -1,50 +1,57 @@
 @import "tailwindcss";
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.5rem;
-}
+/* ==========================================================================
+   edigo Studio theme — from the edigo design system handoff.
+   Cool-slate neutrals, Edigo Blue (#3B5BFF) brand, Editor Teal accent.
+   Light-only by design. shadcn semantic vars map onto the DS palette.
+   ========================================================================== */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-  }
+:root {
+  /* shadcn semantic mapping */
+  --background: #f6f8fb; /* slate-50 — app canvas */
+  --foreground: #151a22; /* slate-900 */
+  --card: #ffffff;
+  --card-foreground: #151a22;
+  --popover: #ffffff;
+  --popover-foreground: #151a22;
+  --primary: #3b5bff; /* Edigo Blue */
+  --primary-foreground: #ffffff;
+  --secondary: #edf1f6; /* slate-100 */
+  --secondary-foreground: #38404e; /* slate-700 */
+  --muted: #edf1f6;
+  --muted-foreground: #6b7689; /* slate-500 */
+  --accent: #edf1f6; /* hover surfaces */
+  --accent-foreground: #151a22;
+  --destructive: #e5384b; /* rose-500 */
+  --destructive-foreground: #ffffff;
+  --border: #dee4ed; /* slate-200 — crisp 1px separation */
+  --input: #c7d0dd; /* slate-300 — input borders */
+  --ring: #3b5bff;
+  --radius: 0.5rem; /* buttons/inputs 6px (md), cards 8-12px (lg/xl) */
+
+  /* edigo design-system tokens used directly by the studio */
+  --brand: #3b5bff;
+  --brand-hover: #2a45e6;
+  --brand-subtle: #eef1ff; /* blue-50 */
+  --brand-subtle-text: #2237b8; /* blue-700 */
+  --accent-teal: #0fb5ba;
+  --accent-teal-subtle: #e6fbfb;
+  --surface-sunken: #edf1f6;
+  --surface-hover: #edf1f6;
+  --text-strong: #151a22;
+  --text-body: #38404e;
+  --text-muted: #6b7689;
+  --text-subtle: #9aa6b8;
+  --success: #12b76a;
+  --success-subtle: #e7f8ef;
+  --success-text: #0b7344;
+  --warning: #f79009;
+  --warning-subtle: #fef4e6;
+  --warning-text: #a85f00;
+
+  /* the signature visual-editing highlight system */
+  --editor-outline: #0fb5ba; /* hovered editable block — teal */
+  --editor-selected: #3b5bff; /* selected block — blue */
 }
 
 @theme inline {
@@ -71,9 +78,20 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-manrope), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* headings carry the display face (Space Grotesk), tight tracking */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
 }

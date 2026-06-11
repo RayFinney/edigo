@@ -24,9 +24,12 @@ export default function AuthedLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex h-12 items-center justify-between border-b px-4">
-        <Link href="/" className="text-sm font-semibold">
-          edigo studio
+      <header className="flex h-12 items-center justify-between border-b bg-card px-4">
+        <Link href="/" className="flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-mark.svg" alt="" width={22} height={22} />
+          <span className="font-display text-[17px] font-semibold tracking-tight text-[var(--text-strong)]">edigo</span>
+          <span className="text-sm text-muted-foreground">studio</span>
         </Link>
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">{user.email}</span>
