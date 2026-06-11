@@ -7,6 +7,10 @@ import type { Asset, Field } from "./types";
 
 const MAX_DEPTH = 32;
 
+// Mirror of the server's gate: only UUID-shaped values are asset references;
+// legacy strings (e.g. URLs from before a field's type changed) pass through.
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 export interface AssetRef {
   id: string;
   filename: string;
@@ -36,7 +40,7 @@ export function collectAssetIds(
   for (const field of schema) {
     const value = Object.hasOwn(content, field.name) ? content[field.name] : undefined;
     if (field.type === "asset") {
-      if (typeof value === "string" && value !== "") out.add(value);
+      if (typeof value === "string" && UUID_RE.test(value)) out.add(value);
     } else if (field.type === "bloks" && Array.isArray(value)) {
       for (const item of value) {
         if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
@@ -63,7 +67,7 @@ export function substituteAssets(
   for (const field of schema) {
     const value = Object.hasOwn(out, field.name) ? out[field.name] : undefined;
     if (field.type === "asset") {
-      if (typeof value === "string" && value !== "") out[field.name] = refs.get(value) ?? null;
+      if (typeof value === "string" && UUID_RE.test(value)) out[field.name] = refs.get(value) ?? null;
     } else if (field.type === "bloks" && Array.isArray(value)) {
       out[field.name] = value.map((item) => {
         if (typeof item !== "object" || item === null || Array.isArray(item)) return item;

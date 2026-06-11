@@ -15,6 +15,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/web/studio/.next/standalone ./
 COPY --from=build --chown=node:node /repo/web/studio/.next/static ./web/studio/.next/static
+COPY --from=build --chown=node:node /repo/web/studio/public ./web/studio/public
 USER node
 ENV PORT=3002 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 EXPOSE 3002

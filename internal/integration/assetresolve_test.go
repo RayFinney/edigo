@@ -12,12 +12,13 @@ func TestDeliveryResolvesAssetFields(t *testing.T) {
 	srv := newServer(t)
 	spaceID := createSpace(t, srv, "asset-resolve-space")
 
-	// hero (nestable) with an asset field; page (root) with an asset field + bloks
+	// hero starts with image as a LINK field — the type changes to asset
+	// AFTER content exists (the legacy-content scenario)
 	createContentType(t, srv, spaceID, map[string]any{
 		"name": "Hero", "slug": "hero", "kind": "nestable",
 		"schema": []map[string]any{
 			{"name": "headline", "type": "text"},
-			{"name": "image", "type": "asset"},
+			{"name": "image", "type": "link"},
 		},
 	})
 	createContentType(t, srv, spaceID, map[string]any{
@@ -42,15 +43,33 @@ func TestDeliveryResolvesAssetFields(t *testing.T) {
 		t.Fatalf("alt update: %d", status)
 	}
 
+	// the second hero carries a LEGACY URL string in its asset field (the
+	// field's type changed after the content was written) — it must pass
+	// through delivery unchanged, never reach the uuid lookup (no 500)
+	legacyURL := "http://localhost:8080/cdn/v1/assets/whatever/old.png"
 	storyID := createStory(t, srv, spaceID, "with-assets", nil, pageType, map[string]any{
 		"title": "x",
 		"cover": assetID,
-		"body": []any{map[string]any{
-			"component": "hero", "headline": "hi", "image": assetID,
-		}},
+		"body": []any{
+			map[string]any{"component": "hero", "headline": "hi", "image": assetID},
+			map[string]any{"component": "hero", "headline": "legacy", "image": legacyURL},
+		},
 	})
 	if status, _ := doJSON(t, srv, "PUT", "/mgmt/v1/spaces/"+spaceID+"/stories/"+storyID+"/publish", rootToken, nil); status != http.StatusOK {
 		t.Fatalf("publish: %d", status)
+	}
+
+	// NOW flip hero.image to an asset field: the first hero holds a uuid
+	// (resolvable), the second a legacy URL string (must pass through)
+	heroID := contentTypeID(t, srv, spaceID, "hero")
+	if status, resp := doJSON(t, srv, "PUT", "/mgmt/v1/spaces/"+spaceID+"/content-types/"+heroID, rootToken, map[string]any{
+		"name": "Hero",
+		"schema": []map[string]any{
+			{"name": "headline", "type": "text"},
+			{"name": "image", "type": "asset"},
+		},
+	}); status != http.StatusOK {
+		t.Fatalf("schema change: %d %v", status, resp)
 	}
 	_, deliveryToken := createToken(t, srv, spaceID, "delivery", true)
 
@@ -71,6 +90,9 @@ func TestDeliveryResolvesAssetFields(t *testing.T) {
 	heroImg := content["body"].([]any)[0].(map[string]any)["image"].(map[string]any)
 	if heroImg["url"] != wantURL {
 		t.Fatalf("nested blok asset not resolved: %v", heroImg)
+	}
+	if legacy := content["body"].([]any)[1].(map[string]any)["image"]; legacy != legacyURL {
+		t.Fatalf("legacy URL string in asset field must pass through unchanged, got %v", legacy)
 	}
 
 	// alt follows the requested language

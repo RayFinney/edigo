@@ -2,11 +2,18 @@ package delivery
 
 import (
 	"context"
+	"regexp"
 
 	"github.com/sunzinet/edigo/internal/domain/asset"
 	"github.com/sunzinet/edigo/internal/domain/contenttype"
 	"github.com/sunzinet/edigo/internal/domain/story"
 )
+
+// Only UUID-shaped values participate in resolution. Anything else in an
+// asset field (e.g. legacy URL strings from before a field's type changed)
+// passes through delivery unchanged — it must never reach the uuid-typed
+// lookup, and blanking it would break content that still renders fine.
+var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Asset-field resolution: stored content carries the asset's UUID; consuming
 // frontends need a URL (and alt text). Delivery replaces every asset-type
@@ -67,7 +74,7 @@ func collectAssetIDs(content map[string]any, schema contenttype.Schema, schemas 
 	for _, f := range schema {
 		switch f.Type {
 		case contenttype.FieldAsset:
-			if id, ok := content[f.Name].(string); ok && id != "" {
+			if id, ok := content[f.Name].(string); ok && uuidRE.MatchString(id) {
 				out[id] = struct{}{}
 			}
 		case contenttype.FieldBloks:
@@ -92,7 +99,7 @@ func substituteAssets(content map[string]any, schema contenttype.Schema, schemas
 		switch f.Type {
 		case contenttype.FieldAsset:
 			id, ok := content[f.Name].(string)
-			if !ok || id == "" {
+			if !ok || !uuidRE.MatchString(id) {
 				continue
 			}
 			if a, found := assets[id]; found {
