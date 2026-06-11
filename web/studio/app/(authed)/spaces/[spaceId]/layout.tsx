@@ -52,6 +52,13 @@ export default function SpaceLayout({ children }: { children: React.ReactNode })
   const rest = pathname.split("/").slice(3);
   const active = SECTIONS.some((s) => s.seg === rest[0]) ? rest[0] : "";
 
+  // The visual editor is a focused, full-width view: no side navigation
+  // while editing (design-system Studio kit) — the editor's own top bar
+  // carries the way back to Content.
+  if (rest[0] === "content" && rest[1] === "story" && rest[3] === "visual") {
+    return <>{children}</>;
+  }
+
   return (
     <div className="flex min-h-[calc(100vh-3rem)]">
       <aside className="flex w-56 flex-col border-r bg-muted/30">

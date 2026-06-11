@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Monitor, Smartphone, Tablet } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Globe, Monitor, Smartphone, Tablet } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AssetField } from "@/components/asset-picker";
-import { StoryForm } from "@/components/story-form/story-form";
+import { BlockPanel } from "@/components/story-form/block-panel";
 import { api, ApiError } from "@/lib/api";
 import { useEditorBridge } from "@/lib/editor-bridge";
 import { useEditLock } from "@/lib/use-edit-lock";
@@ -188,14 +188,47 @@ export default function VisualEditorPage() {
           Could not acquire the edit lock — editing disabled.
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-        <Link className="text-sm text-muted-foreground hover:underline" href={`/spaces/${spaceId}/content/story/${storyId}`}>
-          ← form view
-        </Link>
-        <span className="font-medium">{name}</span>
-        <Badge variant={story.data.published_at !== null ? "default" : "secondary"}>
-          {story.data.published_at !== null ? "published" : "draft"}
-        </Badge>
+      {/* Editor top bar (design-system Studio kit): back · breadcrumb ·
+          status badges · languages — devices · save/publish */}
+      <div className="flex h-14 flex-wrap items-center gap-2 border-b bg-card px-4">
+        <Button variant="ghost" size="icon" title="Back to content" asChild>
+          <Link href={`/spaces/${spaceId}/content`}>
+            <ChevronLeft className="size-4.5" />
+          </Link>
+        </Button>
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="text-muted-foreground">Content</span>
+          <ChevronRight className="size-3.5 text-[var(--text-subtle)]" />
+          <input
+            className="w-44 rounded-md border border-transparent bg-transparent px-1.5 py-0.5 font-semibold text-[var(--text-strong)] outline-none hover:border-input focus:border-[var(--brand)]"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            disabled={readOnly}
+            aria-label="Story name"
+          />
+        </div>
+        {dirty ? (
+          <Badge className="border-transparent bg-[var(--warning-subtle)] text-[var(--warning-text)]">
+            <span className="size-1.5 rounded-full bg-[var(--warning)]" /> Unsaved
+          </Badge>
+        ) : (
+          <Badge
+            variant={story.data.published_at !== null ? "default" : "secondary"}
+            className={
+              story.data.published_at !== null
+                ? "border-transparent bg-[var(--success-subtle)] text-[var(--success-text)]"
+                : undefined
+            }
+          >
+            {story.data.published_at !== null ? (
+              <>
+                <span className="size-1.5 rounded-full bg-[var(--success)]" /> Published
+              </>
+            ) : (
+              "Draft"
+            )}
+          </Badge>
+        )}
         {preview !== null ? (
           <Badge variant="outline" data-testid="bridge-status">
             {bridge.status === "connected" ? "preview connected" : bridge.status === "connecting" ? "connecting…" : "no bridge"}
@@ -205,7 +238,7 @@ export default function VisualEditorPage() {
           <Tabs value={language} onValueChange={setLanguage}>
             <TabsList className="h-8">
               {space.data.languages.map((lang) => (
-                <TabsTrigger key={lang} value={lang} className="text-xs">
+                <TabsTrigger key={lang} value={lang} className="font-mono text-xs">
                   {lang}
                 </TabsTrigger>
               ))}
@@ -215,28 +248,30 @@ export default function VisualEditorPage() {
         <div className="ml-auto flex items-center gap-1">
           {preview !== null ? (
             <>
-              {VIEWPORTS.map(({ key, label, icon: Icon }) => (
-                <Button
-                  key={key}
-                  variant={viewport === key ? "secondary" : "ghost"}
-                  size="icon"
-                  title={label}
-                  onClick={() => setViewport(key)}
-                >
-                  <Icon className="size-4" />
-                </Button>
-              ))}
+              <div className="flex items-center gap-0.5 rounded-md bg-[var(--surface-sunken)] p-0.5">
+                {VIEWPORTS.map(({ key, label, icon: Icon }) => (
+                  <Button
+                    key={key}
+                    variant={viewport === key ? "secondary" : "ghost"}
+                    size="icon"
+                    className={cn("size-7", viewport === key && "bg-card shadow-xs")}
+                    title={label}
+                    onClick={() => setViewport(key)}
+                  >
+                    <Icon className="size-4" />
+                  </Button>
+                ))}
+              </div>
               <Button variant="ghost" size="icon" title="open preview in new tab" asChild>
                 <a href={preview.url} target="_blank" rel="noreferrer noopener">
                   <ExternalLink className="size-4" />
                 </a>
               </Button>
+              <div className="mx-1 h-6 w-px bg-border" />
             </>
           ) : null}
-          <Button variant="outline" size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || readOnly}>
-            Publish
-          </Button>
           <Button
+            variant="secondary"
             size="sm"
             onClick={() => save.mutate()}
             disabled={save.isPending || !dirty || readOnly}
@@ -244,43 +279,28 @@ export default function VisualEditorPage() {
           >
             {save.isPending ? "Saving…" : dirty ? "Save draft" : "Saved"}
           </Button>
+          <Button size="sm" onClick={() => publish.mutate()} disabled={publish.isPending || readOnly}>
+            <Globe className="size-4" /> Publish
+          </Button>
         </div>
       </div>
 
+      {publishErrors !== null ? (
+        <div className="border-b border-destructive/40 bg-destructive/5 px-4 py-2">
+          <ul className="grid gap-0.5 text-xs text-destructive">
+            {Object.entries(publishErrors).map(([key, msg]) => (
+              <li key={key}>
+                <code>{key}</code>: {msg}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {/* Body: canvas + the right block panel (design: no left nav, list
+          that expands into one block's detail) */}
       <div className="flex min-h-0 flex-1">
-        <aside className="w-[380px] shrink-0 overflow-y-auto border-r p-4">
-          {publishErrors !== null ? (
-            <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 p-2">
-              <ul className="grid gap-0.5 text-xs text-destructive">
-                {Object.entries(publishErrors).map(([key, msg]) => (
-                  <li key={key}>
-                    <code>{key}</code>: {msg}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {contentType !== undefined ? (
-            <fieldset disabled={readOnly} className={readOnly ? "opacity-60" : undefined}>
-              <StoryForm
-                schema={contentType.schema}
-                content={content}
-                language={language === "" ? space.data.default_language : language}
-                defaultLanguage={space.data.default_language}
-                nestableTypes={nestableTypes}
-                onChange={setContent}
-                renderAssetPicker={(value, disabled, onValue) => (
-                  <AssetField spaceId={spaceId} value={value} disabled={disabled || readOnly} onValue={onValue} />
-                )}
-                selection={selection}
-                onHoverBlok={(uid) => bridge.highlight(uid)}
-              />
-            </fieldset>
-          ) : (
-            <p className="text-sm text-destructive">Content type not found.</p>
-          )}
-        </aside>
-        <div className="flex min-w-0 flex-1 justify-center overflow-auto bg-muted/40 p-4">
+        <div className="flex min-w-0 flex-1 justify-center overflow-auto bg-[var(--surface-sunken)] p-4">
           {/* sandbox: the frame needs scripts + its own origin (draft cookie) +
               forms; the security boundary is the cross-origin separation and
               the pinned postMessage channel, not the sandbox itself (V4) */}
@@ -293,11 +313,11 @@ export default function VisualEditorPage() {
               title="preview"
             />
           ) : (
-            <div className="m-auto max-w-sm rounded-md border bg-background p-6 text-center">
+            <div className="m-auto max-w-sm rounded-lg border bg-card p-6 text-center">
               <p className="mb-1 text-sm font-medium">No preview target</p>
               <p className="mb-4 text-sm text-muted-foreground">
                 Editing works; the live preview needs a URL template covering{" "}
-                <code>/{story.data.full_slug}</code>.
+                <code className="font-mono text-xs">/{story.data.full_slug}</code>.
               </p>
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/spaces/${spaceId}/settings`}>Configure preview targets</Link>
@@ -305,6 +325,30 @@ export default function VisualEditorPage() {
             </div>
           )}
         </div>
+
+        {/* Right panel: Blocks list ⇄ block detail */}
+        <aside className="flex w-[340px] shrink-0 flex-col border-l bg-card">
+          {contentType !== undefined ? (
+            <fieldset disabled={readOnly} className={cn("flex min-h-0 flex-1 flex-col", readOnly && "opacity-60")}>
+              <BlockPanel
+                schema={contentType.schema}
+                content={content}
+                language={language === "" ? space.data.default_language : language}
+                defaultLanguage={space.data.default_language}
+                nestableTypes={nestableTypes}
+                onChange={setContent}
+                selection={selection}
+                onHighlight={(uid) => bridge.highlight(uid)}
+                renderAssetPicker={(value, disabled, onValue) => (
+                  <AssetField spaceId={spaceId} value={value} disabled={disabled || readOnly} onValue={onValue} />
+                )}
+                readOnly={readOnly}
+              />
+            </fieldset>
+          ) : (
+            <p className="p-4 text-sm text-destructive">Content type not found.</p>
+          )}
+        </aside>
       </div>
     </div>
   );

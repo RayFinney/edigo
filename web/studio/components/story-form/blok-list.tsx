@@ -59,8 +59,9 @@ export interface BlokListEditorProps {
 }
 
 // True when the blok or any nested blok carries the uid (used to auto-expand
-// ancestor cards on click-to-select).
-function containsUid(blok: Blok, uid: string): boolean {
+// ancestor cards on click-to-select, and by the editor's block panel to find
+// the top-level block that owns a canvas selection).
+export function containsUid(blok: Blok, uid: string): boolean {
   if (blok._uid === uid) return true;
   for (const key of Object.keys(blok)) {
     const value = blok[key];

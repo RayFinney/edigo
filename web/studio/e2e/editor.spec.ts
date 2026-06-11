@@ -38,8 +38,8 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   const frame = page.frameLocator('iframe[title="preview"]');
   await expect(frame.locator("h1")).toBeVisible({ timeout: 10_000 });
 
-  // expand the hero card and type into its headline field
-  await page.getByText("hero", { exact: true }).first().click();
+  // open the Hero block from the right Blocks panel and type into its headline
+  await page.getByTestId("block-row-hero").click();
   const headline = page.getByTestId("field-headline").locator("input");
   await expect(headline).toBeVisible();
   const marker = `E2E live edit ${Date.now() % 100000}`;
@@ -55,10 +55,10 @@ test("demo loop: type → live update, click-to-select, publish", async ({ page 
   await expect(headline).toBeFocused();
   await expect(headline).toHaveValue(marker);
 
-  // field-level click-to-select (protocol v1.1): collapse the hero card,
-  // click the h1 (annotated headline field) inside the iframe — the card
-  // re-expands AND the headline input receives focus
-  await page.getByText("hero", { exact: true }).first().click(); // collapse
+  // field-level click-to-select (protocol v1.1): collapse back to the Blocks
+  // list, click the h1 (annotated headline field) inside the iframe — the
+  // Hero detail reopens AND the headline input receives focus
+  await page.getByRole("button", { name: "Blocks" }).click(); // ← Blocks
   await expect(headline).not.toBeVisible();
   await frame.locator("h1").click();
   await expect(page.getByTestId("field-headline").locator("input")).toBeVisible({ timeout: 5_000 });
