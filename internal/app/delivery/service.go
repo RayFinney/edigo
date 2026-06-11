@@ -52,10 +52,12 @@ type Spaces interface {
 type Service struct {
 	repo   Repo
 	spaces Spaces
+	types  ContentTypes
+	assets AssetLookup
 }
 
-func NewService(repo Repo, spaces Spaces) *Service {
-	return &Service{repo: repo, spaces: spaces}
+func NewService(repo Repo, spaces Spaces, types ContentTypes, assets AssetLookup) *Service {
+	return &Service{repo: repo, spaces: spaces, types: types, assets: assets}
 }
 
 // resolveParams normalizes version/language against the space config.
@@ -93,6 +95,9 @@ func (s *Service) GetStory(ctx context.Context, spaceID, fullSlug, version, lang
 		// unpublished and nonexistent are indistinguishable (no oracle)
 		return Story{}, domain.ErrNotFound
 	}
+	if err := s.resolveAssets(ctx, spaceID, language, sp.DefaultLanguage, []*Story{&out}); err != nil {
+		return Story{}, err
+	}
 	return out, nil
 }
 
@@ -116,6 +121,13 @@ func (s *Service) ListStories(ctx context.Context, q ListQuery) ([]Story, int, e
 		if d, ok := s.assemble(st, ctSlugs[i], version, language, sp); ok {
 			out = append(out, d)
 		}
+	}
+	refs := make([]*Story, len(out))
+	for i := range out {
+		refs[i] = &out[i]
+	}
+	if err := s.resolveAssets(ctx, q.SpaceID, language, sp.DefaultLanguage, refs); err != nil {
+		return nil, 0, err
 	}
 	return out, total, nil
 }

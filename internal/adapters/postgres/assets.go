@@ -30,6 +30,30 @@ func (r *AssetRepo) Insert(ctx context.Context, a asset.Asset) error {
 	return mapError(err)
 }
 
+// GetMany returns the live assets among ids, keyed by id (delivery's
+// asset-field resolution; missing/deleted ids are simply absent).
+func (r *AssetRepo) GetMany(ctx context.Context, spaceID string, ids []string) (map[string]asset.Asset, error) {
+	if len(ids) == 0 {
+		return map[string]asset.Asset{}, nil
+	}
+	rows, err := r.tm.DB(ctx).Query(ctx, `
+		SELECT `+assetColumns+` FROM assets
+		WHERE space_id = $1 AND id = ANY($2) AND deleted_at IS NULL`, spaceID, ids)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	defer rows.Close()
+	out := make(map[string]asset.Asset, len(ids))
+	for rows.Next() {
+		a, err := scanAsset(rows)
+		if err != nil {
+			return nil, mapError(err)
+		}
+		out[a.ID] = a
+	}
+	return out, rows.Err()
+}
+
 func (r *AssetRepo) Update(ctx context.Context, a asset.Asset) error {
 	alt, err := json.Marshal(a.Alt)
 	if err != nil {

@@ -124,8 +124,9 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 	tokenSvc := apptoken.NewService(tokenRepo, spaceRepo, tm, clock, idGen, hookReg, rand.Reader)
 	ctSvc := appct.NewService(ctRepo, tm, clock, idGen, outbox, hookReg)
 	storyRepo := postgres.NewStoryRepo(tm)
-	storySvc := appstory.NewService(storyRepo, storyRepo, ctRepo, spaceRepo, postgres.NewAssetRepo(tm), tm, clock, idGen, outbox, hookReg)
-	deliverySvc := appdelivery.NewService(postgres.NewDeliveryRepo(tm), spaceRepo)
+	assetRepo := postgres.NewAssetRepo(tm)
+	storySvc := appstory.NewService(storyRepo, storyRepo, ctRepo, spaceRepo, assetRepo, tm, clock, idGen, outbox, hookReg)
+	deliverySvc := appdelivery.NewService(postgres.NewDeliveryRepo(tm), spaceRepo, ctRepo, assetRepo)
 	authSvc := auth.NewService(tokenRepo, rootToken)
 
 	if cfg.requireField != "" {
@@ -173,7 +174,6 @@ func newServerWithBus(t *testing.T, opts ...serverOption) (*httptest.Server, *bu
 		}
 		blob = s3Store
 	}
-	assetRepo := postgres.NewAssetRepo(tm)
 	assetFolderRepo := postgres.NewAssetFolderRepo(tm)
 	assetSvc := appasset.NewService(assetRepo, assetFolderRepo, spaceRepo, blob, tm, clock, idGen, outbox, hookReg, http.DetectContentType, slogWarn{log})
 	var imageProxy appassetdelivery.ImageProxy
